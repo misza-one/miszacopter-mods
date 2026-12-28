@@ -5,9 +5,9 @@
 //! show is up to each player.
 class RIS_Screens : Managed
 {
-	//! Parts of the prefab names of the screens, the left ones first
-	static const ref array<string> OUTER_PARTS = {"KA52_MFD_Left.", "KA52_MFD_Right."};
-	protected static const ref array<string> MIDDLE_PARTS = {"KA52_MFD_Left_Middle", "KA52_MFD_Right_Middle"};
+	//! Parts of the model names of the screens, the left ones first
+	static const ref array<string> OUTER_PARTS = {"KA52/VehParts/MFD/MFD_Left.", "KA52/VehParts/MFD/MFD_Right."};
+	protected static const ref array<string> MIDDLE_PARTS = {"KA52/VehParts/MFD/MFD_Left_Middle.", "KA52/VehParts/MFD/MFD_Right_Middle."};
 
 	//! In the middle, and the outer ones
 	protected static const int LEFT = 0;

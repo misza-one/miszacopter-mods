@@ -10,8 +10,9 @@ class RIS_MovingMap
 	protected static const string SWITCH_ACTION = "RIS_MovingMap";
 	protected static const string SWITCH_CONTEXT = "RIS_MovingMapContext";
 
-	//! Part of the prefab name of the map case. The map in it, in its own coordinates.
-	protected static const string CASE = "Mi24V_Screen";
+	//! Models of the map case: the empty one of WCS, and the screen other mods put there. The map in it, in its own
+	//! coordinates.
+	protected static const ref array<string> CASES = {"Mi24V_StaticScreen.", "Mi24V_MFD_Screen."};
 	protected static const float WIDTH = 0.262;
 	protected static const float HEIGHT = 0.198;
 
@@ -67,14 +68,9 @@ class RIS_MovingMap
 	//------------------------------------------------------------------------------------------------
 	void RIS_MovingMap(notnull IEntity vehicle)
 	{
-		IEntity part = vehicle.GetChildren();
-		while (part && !m_Case)
-		{
-			if (part.GetPrefabData() && part.GetPrefabData().GetPrefabName().Contains(CASE))
-				m_Case = part;
-
-			part = part.GetSibling();
-		}
+		array<IEntity> cases = RIS_Screen.FindParts(vehicle, CASES);
+		if (!cases.IsEmpty())
+			m_Case = cases[0];
 	}
 
 	//------------------------------------------------------------------------------------------------

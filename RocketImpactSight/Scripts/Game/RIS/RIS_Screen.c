@@ -46,15 +46,16 @@ class RIS_Screen : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \param[in] names parts of the prefab names
-	//! \return parts of the cockpit with these names, in the same order, without those there are not
-	static array<IEntity> FindParts(notnull IEntity vehicle, notnull array<string> names)
+	//! \param[in] models parts of the names of their models. Other mods put prefabs of their own into the cockpit, but with
+	//! the same models.
+	//! \return parts of the cockpit with these models, in the same order, without those there are not
+	static array<IEntity> FindParts(notnull IEntity vehicle, notnull array<string> models)
 	{
 		array<IEntity> parts = {};
-		foreach (string name : names)
+		foreach (string model : models)
 		{
 			IEntity part = vehicle.GetChildren();
-			while (part && !(part.GetPrefabData() && part.GetPrefabData().GetPrefabName().Contains(name)))
+			while (part && !(part.GetVObject() && part.GetVObject().GetResourceName().Contains(model)))
 			{
 				part = part.GetSibling();
 			}
