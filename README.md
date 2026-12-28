@@ -2,7 +2,7 @@
 
 Sights, a fire lock, a radar and working cockpit screens for the WCS combat helicopters in Arma Reforger: Mi-24, Ka-52, AH-1S and AH-64D.
 
-![Ka-52 cockpit at sunset, with marked targets on the moving map](pictures/cockpit.jpg)
+![Ka-52 cockpit at dusk, with marked targets on the moving map](pictures/cockpit.jpg)
 
 **[Pictures and film](https://misza.one/mods/#sight)** · Version 0.9.1, in testing. The public release on the Workshop comes next.
 
@@ -15,8 +15,10 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 
 | | |
 |---|---|
-| ![Ka-52 screens](pictures/ka52-screens.jpg) | ![Mi-24 sight](pictures/mi24-sight.jpg) |
-| ![Ka-52 gunner](pictures/ka52-gunner.jpg) | ![AH-64D sight](pictures/ah64-sight.jpg) |
+| ![Ka-52 HUD in its night colour](pictures/ka52-hud.jpg) | ![Ka-52 screens](pictures/ka52-screens.jpg) |
+| ![Mi-24 sight](pictures/mi24-sight.jpg) | ![Ka-52 gunner](pictures/ka52-gunner.jpg) |
+
+![AH-64D sight](pictures/ah64-sight.jpg)
 
 ## Good to know
 
