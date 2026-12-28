@@ -1,0 +1,6 @@
+HDREffect {
+ TargetBrightness 0.025
+ SpeedDarkToBright 500
+ SpeedBrightToDark 500
+ Saturation 0
+}

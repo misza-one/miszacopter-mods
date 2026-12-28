@@ -1,0 +1,11 @@
+MatPBRBasic {
+ DiffuseIBL 0 0 0 1
+ SpecularIBL 0 0 0 1
+ Diffuse 0 0 0 1
+ Emissive 1 0.55 0.02 1
+ EmissiveLV 1.5
+ EmissiveAbsoluteLV 0
+ CastShadow 0
+ ReceiveShadow 0
+ Specular 0 0 0 1
+}

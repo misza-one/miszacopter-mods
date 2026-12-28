@@ -1,0 +1,39 @@
+name: Bug
+description: Something does not work or looks wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what did you see instead? Pictures are welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: helicopter
+    attributes:
+      label: Helicopter
+      options: [Ka-52, Mi-24, AH-64D, AH-1S, another one]
+    validations:
+      required: true
+  - type: dropdown
+    id: seat
+    attributes:
+      label: Seat
+      options: [Pilot, Gunner]
+  - type: input
+    id: weapon
+    attributes:
+      label: Weapon
+      placeholder: S-8 rockets
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [Alone, On a server, Both]
+    validations:
+      required: true
+  - type: input
+    id: mods
+    attributes:
+      label: Other mods that were loaded

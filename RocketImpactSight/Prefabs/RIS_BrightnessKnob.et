@@ -1,0 +1,29 @@
+RIS_BrightnessKnob {
+ ID "6469A303B934E010"
+ components {
+  ActionsManagerComponent "{6469A303B934E011}" {
+   ActionContexts {
+    UserActionContext "{6469A303B934E012}" {
+     ContextName "knob"
+     Position PointInfo "{6469A303B934E013}" {
+     }
+     Radius 0.2
+     Omnidirectional 1
+    }
+   }
+   additionalActions {
+    RIS_DialAction "{6469A303B934E014}" {
+     ParentContextList {
+      "knob"
+     }
+     UIInfo UIInfo "{6469A303B934E015}" {
+      Name "Brightness"
+     }
+     Duration -1
+     PerformPerFrame 1
+     VisibilityRange 1.5
+    }
+   }
+  }
+ }
+}

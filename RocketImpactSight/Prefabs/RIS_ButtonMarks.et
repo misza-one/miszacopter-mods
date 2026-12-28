@@ -1,0 +1,533 @@
+RIS_ButtonMarks {
+ ID "6469A303B934E020"
+ components {
+  ActionsManagerComponent "{6469A303B934E021}" {
+   ActionContexts {
+    UserActionContext "{6469A303B934E100}" {
+     ContextName "mark_0"
+     Position PointInfo "{6469A303B934E200}" {
+      Offset -0.0828 0.0971 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E101}" {
+     ContextName "mark_1"
+     Position PointInfo "{6469A303B934E201}" {
+      Offset -0.0552 0.0971 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E102}" {
+     ContextName "mark_2"
+     Position PointInfo "{6469A303B934E202}" {
+      Offset -0.0276 0.0971 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E103}" {
+     ContextName "mark_3"
+     Position PointInfo "{6469A303B934E203}" {
+      Offset 0.0000 0.0971 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E104}" {
+     ContextName "mark_4"
+     Position PointInfo "{6469A303B934E204}" {
+      Offset 0.0276 0.0971 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E105}" {
+     ContextName "mark_5"
+     Position PointInfo "{6469A303B934E205}" {
+      Offset 0.0552 0.0971 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E106}" {
+     ContextName "mark_6"
+     Position PointInfo "{6469A303B934E206}" {
+      Offset 0.0828 0.0971 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E107}" {
+     ContextName "mark_7"
+     Position PointInfo "{6469A303B934E207}" {
+      Offset -0.0828 -0.0969 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E108}" {
+     ContextName "mark_8"
+     Position PointInfo "{6469A303B934E208}" {
+      Offset -0.0552 -0.0969 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E109}" {
+     ContextName "mark_9"
+     Position PointInfo "{6469A303B934E209}" {
+      Offset -0.0276 -0.0969 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E10A}" {
+     ContextName "mark_10"
+     Position PointInfo "{6469A303B934E20A}" {
+      Offset 0.0000 -0.0969 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E10B}" {
+     ContextName "mark_11"
+     Position PointInfo "{6469A303B934E20B}" {
+      Offset 0.0276 -0.0969 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E10C}" {
+     ContextName "mark_12"
+     Position PointInfo "{6469A303B934E20C}" {
+      Offset 0.0552 -0.0969 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E10D}" {
+     ContextName "mark_13"
+     Position PointInfo "{6469A303B934E20D}" {
+      Offset 0.0828 -0.0969 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E10E}" {
+     ContextName "mark_14"
+     Position PointInfo "{6469A303B934E20E}" {
+      Offset -0.1298 0.0753 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E10F}" {
+     ContextName "mark_15"
+     Position PointInfo "{6469A303B934E20F}" {
+      Offset -0.1298 0.0502 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E110}" {
+     ContextName "mark_16"
+     Position PointInfo "{6469A303B934E210}" {
+      Offset -0.1298 0.0251 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E111}" {
+     ContextName "mark_17"
+     Position PointInfo "{6469A303B934E211}" {
+      Offset -0.1298 0.0000 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E112}" {
+     ContextName "mark_18"
+     Position PointInfo "{6469A303B934E212}" {
+      Offset -0.1298 -0.0251 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E113}" {
+     ContextName "mark_19"
+     Position PointInfo "{6469A303B934E213}" {
+      Offset -0.1298 -0.0502 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E114}" {
+     ContextName "mark_20"
+     Position PointInfo "{6469A303B934E214}" {
+      Offset -0.1298 -0.0753 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E115}" {
+     ContextName "mark_21"
+     Position PointInfo "{6469A303B934E215}" {
+      Offset 0.1285 0.0753 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E116}" {
+     ContextName "mark_22"
+     Position PointInfo "{6469A303B934E216}" {
+      Offset 0.1285 0.0502 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E117}" {
+     ContextName "mark_23"
+     Position PointInfo "{6469A303B934E217}" {
+      Offset 0.1285 0.0251 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E118}" {
+     ContextName "mark_24"
+     Position PointInfo "{6469A303B934E218}" {
+      Offset 0.1285 0.0000 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E119}" {
+     ContextName "mark_25"
+     Position PointInfo "{6469A303B934E219}" {
+      Offset 0.1285 -0.0251 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E11A}" {
+     ContextName "mark_26"
+     Position PointInfo "{6469A303B934E21A}" {
+      Offset 0.1285 -0.0502 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E11B}" {
+     ContextName "mark_27"
+     Position PointInfo "{6469A303B934E21B}" {
+      Offset 0.1285 -0.0753 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+    UserActionContext "{6469A303B934E11C}" {
+     ContextName "mark_28"
+     Position PointInfo "{6469A303B934E21C}" {
+      Offset 0.0000 -0.1089 -0.006
+     }
+     Radius 0.01
+     Omnidirectional 1
+    }
+   }
+   additionalActions {
+    RIS_ButtonMarkAction "{6469A303B934E300}" {
+     ParentContextList {
+      "mark_0"
+     }
+     UIInfo UIInfo "{6469A303B934E400}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 0
+    }
+    RIS_ButtonMarkAction "{6469A303B934E301}" {
+     ParentContextList {
+      "mark_1"
+     }
+     UIInfo UIInfo "{6469A303B934E401}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 1
+    }
+    RIS_ButtonMarkAction "{6469A303B934E302}" {
+     ParentContextList {
+      "mark_2"
+     }
+     UIInfo UIInfo "{6469A303B934E402}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 2
+    }
+    RIS_ButtonMarkAction "{6469A303B934E303}" {
+     ParentContextList {
+      "mark_3"
+     }
+     UIInfo UIInfo "{6469A303B934E403}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 3
+    }
+    RIS_ButtonMarkAction "{6469A303B934E304}" {
+     ParentContextList {
+      "mark_4"
+     }
+     UIInfo UIInfo "{6469A303B934E404}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 4
+    }
+    RIS_ButtonMarkAction "{6469A303B934E305}" {
+     ParentContextList {
+      "mark_5"
+     }
+     UIInfo UIInfo "{6469A303B934E405}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 5
+    }
+    RIS_ButtonMarkAction "{6469A303B934E306}" {
+     ParentContextList {
+      "mark_6"
+     }
+     UIInfo UIInfo "{6469A303B934E406}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 6
+    }
+    RIS_ButtonMarkAction "{6469A303B934E307}" {
+     ParentContextList {
+      "mark_7"
+     }
+     UIInfo UIInfo "{6469A303B934E407}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 7
+    }
+    RIS_ButtonMarkAction "{6469A303B934E308}" {
+     ParentContextList {
+      "mark_8"
+     }
+     UIInfo UIInfo "{6469A303B934E408}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 8
+    }
+    RIS_ButtonMarkAction "{6469A303B934E309}" {
+     ParentContextList {
+      "mark_9"
+     }
+     UIInfo UIInfo "{6469A303B934E409}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 9
+    }
+    RIS_ButtonMarkAction "{6469A303B934E30A}" {
+     ParentContextList {
+      "mark_10"
+     }
+     UIInfo UIInfo "{6469A303B934E40A}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 10
+    }
+    RIS_ButtonMarkAction "{6469A303B934E30B}" {
+     ParentContextList {
+      "mark_11"
+     }
+     UIInfo UIInfo "{6469A303B934E40B}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 11
+    }
+    RIS_ButtonMarkAction "{6469A303B934E30C}" {
+     ParentContextList {
+      "mark_12"
+     }
+     UIInfo UIInfo "{6469A303B934E40C}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 12
+    }
+    RIS_ButtonMarkAction "{6469A303B934E30D}" {
+     ParentContextList {
+      "mark_13"
+     }
+     UIInfo UIInfo "{6469A303B934E40D}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 13
+    }
+    RIS_ButtonMarkAction "{6469A303B934E30E}" {
+     ParentContextList {
+      "mark_14"
+     }
+     UIInfo UIInfo "{6469A303B934E40E}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 14
+    }
+    RIS_ButtonMarkAction "{6469A303B934E30F}" {
+     ParentContextList {
+      "mark_15"
+     }
+     UIInfo UIInfo "{6469A303B934E40F}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 15
+    }
+    RIS_ButtonMarkAction "{6469A303B934E310}" {
+     ParentContextList {
+      "mark_16"
+     }
+     UIInfo UIInfo "{6469A303B934E410}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 16
+    }
+    RIS_ButtonMarkAction "{6469A303B934E311}" {
+     ParentContextList {
+      "mark_17"
+     }
+     UIInfo UIInfo "{6469A303B934E411}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 17
+    }
+    RIS_ButtonMarkAction "{6469A303B934E312}" {
+     ParentContextList {
+      "mark_18"
+     }
+     UIInfo UIInfo "{6469A303B934E412}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 18
+    }
+    RIS_ButtonMarkAction "{6469A303B934E313}" {
+     ParentContextList {
+      "mark_19"
+     }
+     UIInfo UIInfo "{6469A303B934E413}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 19
+    }
+    RIS_ButtonMarkAction "{6469A303B934E314}" {
+     ParentContextList {
+      "mark_20"
+     }
+     UIInfo UIInfo "{6469A303B934E414}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 20
+    }
+    RIS_ButtonMarkAction "{6469A303B934E315}" {
+     ParentContextList {
+      "mark_21"
+     }
+     UIInfo UIInfo "{6469A303B934E415}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 21
+    }
+    RIS_ButtonMarkAction "{6469A303B934E316}" {
+     ParentContextList {
+      "mark_22"
+     }
+     UIInfo UIInfo "{6469A303B934E416}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 22
+    }
+    RIS_ButtonMarkAction "{6469A303B934E317}" {
+     ParentContextList {
+      "mark_23"
+     }
+     UIInfo UIInfo "{6469A303B934E417}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 23
+    }
+    RIS_ButtonMarkAction "{6469A303B934E318}" {
+     ParentContextList {
+      "mark_24"
+     }
+     UIInfo UIInfo "{6469A303B934E418}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 24
+    }
+    RIS_ButtonMarkAction "{6469A303B934E319}" {
+     ParentContextList {
+      "mark_25"
+     }
+     UIInfo UIInfo "{6469A303B934E419}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 25
+    }
+    RIS_ButtonMarkAction "{6469A303B934E31A}" {
+     ParentContextList {
+      "mark_26"
+     }
+     UIInfo UIInfo "{6469A303B934E41A}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 26
+    }
+    RIS_ButtonMarkAction "{6469A303B934E31B}" {
+     ParentContextList {
+      "mark_27"
+     }
+     UIInfo UIInfo "{6469A303B934E41B}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 27
+    }
+    RIS_ButtonMarkAction "{6469A303B934E31C}" {
+     ParentContextList {
+      "mark_28"
+     }
+     UIInfo UIInfo "{6469A303B934E41C}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+     m_iButton 28
+    }
+   }
+  }
+ }
+}

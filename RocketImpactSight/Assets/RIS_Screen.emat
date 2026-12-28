@@ -1,0 +1,15 @@
+MatPBRBasic {
+ DiffuseIBL 0 0 0 1
+ SpecularIBL 0 0 0 1
+ Diffuse 0 0 0 1
+ Emissive 1 1 1 1
+ EmissiveLV -1
+ EmissiveAbsoluteLV 0
+ ApplyAlbedoToEmissive 1
+ Cull none
+ CastShadow 0
+ ReceiveShadow 0
+ Specular 0 0 0 1
+ CavityFromAO 0
+ BCRMap "$rendertarget" clampu clampv noresize
+}

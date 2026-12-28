@@ -1,0 +1,38 @@
+RIS_ScreenButtons {
+ ID "6469A303B934E000"
+ components {
+  ActionsManagerComponent "{6469A303B934E001}" {
+   ActionContexts {
+    UserActionContext "{6469A303B934E002}" {
+     ContextName "button"
+     Position PointInfo "{6469A303B934E003}" {
+     }
+     Radius 0.6
+     Omnidirectional 1
+    }
+   }
+   additionalActions {
+    RIS_ScreenButtonAction "{6469A303B934E004}" {
+     ParentContextList {
+      "button"
+     }
+     UIInfo UIInfo "{6469A303B934E005}" {
+      Name "Button"
+     }
+     VisibilityRange 1.8
+    }
+    RIS_DialAction "{6469A303B934E006}" {
+     ParentContextList {
+      "button"
+     }
+     UIInfo UIInfo "{6469A303B934E007}" {
+      Name "Dial"
+     }
+     Duration -1
+     PerformPerFrame 1
+     VisibilityRange 1.8
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,15 @@
+MetaFileClass {
+ Name "{6469A303B934B009}Assets/RIS_ThermalScale.edds"
+ Configurations {
+  EDDSResourceClass PC {
+  }
+  EDDSResourceClass XBOX_ONE : PC {
+  }
+  EDDSResourceClass XBOX_SERIES : PC {
+  }
+  EDDSResourceClass PS4 : PC {
+  }
+  EDDSResourceClass HEADLESS : PC {
+  }
+ }
+}

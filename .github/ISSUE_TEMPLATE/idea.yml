@@ -1,0 +1,11 @@
+name: Idea
+description: Something you would like to see
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: If it is about a display, a link to a photo, film or manual of the real helicopter helps a lot.
+    validations:
+      required: true

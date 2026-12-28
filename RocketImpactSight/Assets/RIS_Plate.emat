@@ -1,0 +1,16 @@
+MatPBRBasic {
+ DiffuseIBL 0 0 0 1
+ SpecularIBL 0 0 0 1
+ Diffuse 0 0 0 1
+ Emissive 0 0 0 0
+ EmissiveAbsoluteLV 0
+ ApplyAlbedoToEmissive 1
+ Cull none
+ Sort translucent
+ CastShadow 0
+ ReceiveShadow 0
+ Specular 0 0 0 1
+ BlendMode AlphaBlend
+ CavityFromAO 0
+ OpacityMap "$rendertarget" clampu clampv noresize
+}

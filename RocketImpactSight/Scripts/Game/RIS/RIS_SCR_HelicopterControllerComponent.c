@@ -1,0 +1,358 @@
+//! Gives helicopters the rocket impact sight while somebody sits in the pilot seat, a gun that is laid by itself to the
+//! gunner, and the radar to the whole crew.
+modded class SCR_HelicopterControllerComponent
+{
+	protected ref RIS_ImpactSight m_RIS_Sight;
+	protected ref RIS_GunnerStation m_RIS_Station;
+
+	//! Null without a radar. It stays when the player changes the seat.
+	protected ref RIS_Radar m_RIS_Radar;
+
+	//! Null without the screens for them, otherwise like the radar
+	protected ref RIS_Screens m_RIS_Screens;
+
+	//! Null where the warner of WCS misses no missile
+	protected ref RIS_MissileWatch m_RIS_MissileWatch;
+
+	//! What the crew has chosen on the radar. There is one radar, so this is the same for everybody. But the pilot and the
+	//! gunner have a target each.
+	[RplProp()]
+	protected bool m_bRIS_RadarOn;
+
+	//! Metres to the edge of its picture
+	[RplProp()]
+	protected int m_iRIS_RadarRange;
+
+	//! The target of the pilot: a vehicle, or a place on the ground
+	[RplProp()]
+	protected RplId m_RIS_RadarTarget = RplId.Invalid();
+
+	[RplProp()]
+	protected bool m_bRIS_HasPlace;
+
+	[RplProp()]
+	protected vector m_vRIS_Place;
+
+	//! What it was chosen with. Only a target of the radar needs the radar.
+	[RplProp()]
+	protected RIS_ETargetSource m_eRIS_Source;
+
+	//! The same for the gunner
+	[RplProp()]
+	protected RplId m_RIS_GunnerTarget = RplId.Invalid();
+
+	[RplProp()]
+	protected bool m_bRIS_GunnerHasPlace;
+
+	[RplProp()]
+	protected vector m_vRIS_GunnerPlace;
+
+	[RplProp()]
+	protected RIS_ETargetSource m_eRIS_GunnerSource;
+
+	//! Changes while somebody of the crew fires flares by hand
+	[RplProp()]
+	protected int m_iRIS_HandFlares;
+
+	//! At most so many vehicles have a mark
+	protected static const int RIS_MOST_MARKS = 40;
+
+	//! Vehicles the crew has marked, and as what (RIS_EMark). Only the server changes them.
+	[RplProp()]
+	protected ref array<RplId> m_aRIS_Marked = {};
+
+	[RplProp()]
+	protected ref array<int> m_aRIS_Marks = {};
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while the local player flies a helicopter with unguided rockets
+	static bool RIS_IsSightInUse()
+	{
+		IEntity player = SCR_PlayerController.GetLocalControlledEntity();
+		if (!player)
+			return false;
+
+		IEntity vehicle = CompartmentAccessComponent.GetVehicleIn(player);
+		if (!vehicle)
+			return false;
+
+		SCR_HelicopterControllerComponent controller = SCR_HelicopterControllerComponent.Cast(vehicle.FindComponent(SCR_HelicopterControllerComponent));
+		return controller && controller.m_RIS_Sight && controller.m_RIS_Sight.IsInUse();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool RIS_IsRadarOn()
+	{
+		return m_bRIS_RadarOn;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return metres to the edge of the picture
+	int RIS_GetRadarRange()
+	{
+		return m_iRIS_RadarRange;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return null when that one of the crew has taken no vehicle
+	IEntity RIS_GetRadarTarget(RIS_ESeat seat)
+	{
+		RplId target = RIS_GetTargetId(seat);
+		if (!target.IsValid())
+			return null;
+
+		return IEntity.Cast(Replication.FindItem(target));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected RplId RIS_GetTargetId(RIS_ESeat seat)
+	{
+		if (seat == RIS_ESeat.GUNNER)
+			return m_RIS_GunnerTarget;
+
+		return m_RIS_RadarTarget;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RIS_SetTarget(RIS_ESeat seat, RplId target, bool hasPlace, vector place, RIS_ETargetSource source)
+	{
+		if (seat == RIS_ESeat.GUNNER)
+		{
+			m_RIS_GunnerTarget = target;
+			m_bRIS_GunnerHasPlace = hasPlace;
+			m_vRIS_GunnerPlace = place;
+			m_eRIS_GunnerSource = source;
+			return;
+		}
+
+		m_RIS_RadarTarget = target;
+		m_bRIS_HasPlace = hasPlace;
+		m_vRIS_Place = place;
+		m_eRIS_Source = source;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[out] place
+	//! \return true when the target of that one is a place on the ground
+	bool RIS_GetPlace(RIS_ESeat seat, out vector place)
+	{
+		if (seat == RIS_ESeat.GUNNER)
+		{
+			place = m_vRIS_GunnerPlace;
+			return m_bRIS_GunnerHasPlace;
+		}
+
+		place = m_vRIS_Place;
+		return m_bRIS_HasPlace;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RIS_ETargetSource RIS_GetTargetSource(RIS_ESeat seat)
+	{
+		if (seat == RIS_ESeat.GUNNER)
+			return m_eRIS_GunnerSource;
+
+		return m_eRIS_Source;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int RIS_GetHandFlares()
+	{
+		return m_iRIS_HandFlares;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For somebody of the crew. It works at once for them, and the server tells everybody else.
+	void RIS_SwitchRadar(bool on, int range)
+	{
+		m_bRIS_RadarOn = on;
+		m_iRIS_RadarRange = range;
+		if (!on && m_eRIS_Source == RIS_ETargetSource.RADAR)
+			m_RIS_RadarTarget = RplId.Invalid();
+
+		if (!on && m_eRIS_GunnerSource == RIS_ETargetSource.RADAR)
+			m_RIS_GunnerTarget = RplId.Invalid();
+
+		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (Replication.IsServer())
+			Replication.BumpMe();
+		else if (player)
+			player.RIS_AskSwitchRadar(this, on, range);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For somebody of the crew, like the switch
+	//! \param[in] seat whose target it becomes
+	void RIS_TakeRadarTarget(RIS_ESeat seat, RplId target, RIS_ETargetSource source = RIS_ETargetSource.RADAR)
+	{
+		RIS_SetTarget(seat, target, false, vector.Zero, source);
+		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (Replication.IsServer())
+			Replication.BumpMe();
+		else if (player)
+			player.RIS_AskTakeRadarTarget(this, seat, target, source);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For somebody of the crew, like the switch: a place on the ground becomes the target
+	void RIS_TakePlace(RIS_ESeat seat, vector place, RIS_ETargetSource source)
+	{
+		RIS_SetTarget(seat, RplId.Invalid(), true, place, source);
+		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (Replication.IsServer())
+			Replication.BumpMe();
+		else if (player)
+			player.RIS_AskTakePlace(this, seat, place, source);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For somebody of the crew, like the switch
+	//! \param[in] seat whose target it is
+	//! \param[in] target what to let go, in the meantime there may be another one
+	//! \param[in] byKey true when that does not matter. Then a gunner's camera nobody uses lets its target go, too.
+	void RIS_DropRadarTarget(RIS_ESeat seat, RplId target, bool byKey)
+	{
+		if (byKey || target == RIS_GetTargetId(seat))
+			RIS_SetTarget(seat, RplId.Invalid(), false, vector.Zero, RIS_ETargetSource.RADAR);
+
+		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (Replication.IsServer())
+		{
+			if (byKey)
+				RIS_GunnerCamera.ReleaseUnused(GetOwner());
+
+			Replication.BumpMe();
+		}
+		else if (player)
+		{
+			player.RIS_AskDropRadarTarget(this, seat, target, byKey);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For somebody of the crew who fires flares by hand, so that the other one does not take them for the automatic ones
+	void RIS_TellHandFlares()
+	{
+		m_iRIS_HandFlares++;
+		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (Replication.IsServer())
+			Replication.BumpMe();
+		else if (player)
+			player.RIS_AskTellHandFlares(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RIS_EMark RIS_GetMark(RplId vehicle)
+	{
+		int number = m_aRIS_Marked.Find(vehicle);
+		if (number < 0 || number >= m_aRIS_Marks.Count())
+			return RIS_EMark.NONE;
+
+		return m_aRIS_Marks[number];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For somebody of the crew. The mark belongs to the vehicle, so it comes back when that is found again.
+	void RIS_SetMark(RplId vehicle, RIS_EMark mark)
+	{
+		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (!Replication.IsServer())
+		{
+			if (player)
+				player.RIS_AskSetMark(this, vehicle, mark);
+
+			return;
+		}
+
+		int number = m_aRIS_Marked.Find(vehicle);
+		if (number >= 0)
+		{
+			m_aRIS_Marked.RemoveOrdered(number);
+			m_aRIS_Marks.RemoveOrdered(number);
+		}
+
+		if (mark != RIS_EMark.NONE)
+		{
+			if (m_aRIS_Marked.Count() >= RIS_MOST_MARKS)
+			{
+				m_aRIS_Marked.RemoveOrdered(0);
+				m_aRIS_Marks.RemoveOrdered(0);
+			}
+
+			m_aRIS_Marked.Insert(vehicle);
+			m_aRIS_Marks.Insert(mark);
+		}
+
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true when that character sits where the radar can be used
+	bool RIS_IsInCrew(IEntity character)
+	{
+		if (!character)
+			return false;
+
+		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(character.FindComponent(CompartmentAccessComponent));
+		if (!access)
+			return false;
+
+		BaseCompartmentSlot slot = access.GetCompartment();
+		if (!PilotCompartmentSlot.Cast(slot) && !TurretCompartmentSlot.Cast(slot))
+			return false;
+
+		return slot.GetOwner() && slot.GetOwner().GetRootParent() == GetOwner();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RIS_MissileWatch RIS_GetMissileWatch()
+	{
+		return m_RIS_MissileWatch;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnCompartmentEntered(IEntity vehicle, BaseCompartmentManagerComponent mgr, IEntity occupant, int managerId, int slotID)
+	{
+		super.OnCompartmentEntered(vehicle, mgr, occupant, managerId, slotID);
+
+		if (System.IsConsoleApp())
+			return;
+
+		if (!m_RIS_MissileWatch)
+			m_RIS_MissileWatch = RIS_MissileWatch.Create(vehicle);
+
+		BaseCompartmentSlot slot = mgr.FindCompartment(slotID, managerId);
+		bool isPilot = slot == GetPilotCompartmentSlot();
+		if (!isPilot && !TurretCompartmentSlot.Cast(slot))
+			return;
+
+		if (!m_RIS_Radar)
+			m_RIS_Radar = RIS_Radar.Create(vehicle, this);
+
+		if (!m_RIS_Screens)
+			m_RIS_Screens = RIS_Screens.Create(vehicle, m_RIS_Radar);
+
+		if (isPilot && !m_RIS_Sight)
+			m_RIS_Sight = new RIS_ImpactSight(vehicle, this, m_RIS_Radar, m_RIS_Screens);
+		else if (!isPilot && !m_RIS_Station)
+			m_RIS_Station = new RIS_GunnerStation(vehicle, slot, m_RIS_Radar, m_RIS_Screens);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnCompartmentLeft(IEntity vehicle, BaseCompartmentManagerComponent mgr, IEntity occupant, int managerId, int slotID)
+	{
+		super.OnCompartmentLeft(vehicle, mgr, occupant, managerId, slotID);
+
+		BaseCompartmentSlot slot = mgr.FindCompartment(slotID, managerId);
+		if (slot == GetPilotCompartmentSlot())
+			m_RIS_Sight = null;
+		else if (m_RIS_Station && m_RIS_Station.GetSeat() == slot)
+			m_RIS_Station = null;
+
+		if (occupant != SCR_PlayerController.GetLocalControlledEntity())
+			return;
+
+		if (m_RIS_Screens)
+			m_RIS_Screens.Hide();
+	}
+}
