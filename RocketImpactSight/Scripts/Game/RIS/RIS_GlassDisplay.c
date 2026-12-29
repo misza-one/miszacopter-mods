@@ -49,6 +49,9 @@ class RIS_GlassDisplay : RIS_Display
 	protected ResourceName m_sMaterial = GLASS_MATERIAL;
 	protected IEntity m_Part;
 
+	//! Its axes and its origin in the coordinates of the helicopter
+	protected vector m_mPart[4];
+
 	//! Null where the real sight has none that is free
 	protected RIS_BrightnessKnob m_Knob;
 	protected ref RIS_Pane m_Pane;
@@ -80,7 +83,14 @@ class RIS_GlassDisplay : RIS_Display
 
 	//! Middle of the lower edge of the glass, on the picture in front of it
 	protected vector m_vBottom;
+
+	//! Metres the eye may move before the picture is drawn for its new place. The numbers of the world are so coarse that
+	//! it trembles by half a millimetre in every frame.
+	protected static const float EYE_STEP = 0.001;
+
+	//! The place of the eye the whole picture is drawn for, and where the eye really is
 	protected vector m_vEye;
+	protected vector m_vTrueEye;
 	protected float m_fDepth;
 	protected float m_fLine;
 	protected int m_iColor;
@@ -140,7 +150,11 @@ class RIS_GlassDisplay : RIS_Display
 		if (!m_Part)
 			return false;
 
-		m_vEye = m_Part.CoordToLocal(eye);
+		RIS_PartPlace.Get(m_Vehicle, m_Part, m_mPart);
+		m_vTrueEye = m_Vehicle.CoordToLocal(eye).InvMultiply4(m_mPart);
+		if (vector.DistanceSq(m_vTrueEye, m_vEye) > EYE_STEP * EYE_STEP)
+			m_vEye = m_vTrueEye;
+
 		m_fDepth = vector.Dot(m_vBottom - m_vEye, m_vForward);
 		return m_fDepth > 0 && vector.Distance(m_vEye, m_vBottom) < REACH;
 	}
@@ -176,11 +190,12 @@ class RIS_GlassDisplay : RIS_Display
 		m_wCanvas.SetDrawCommands(m_aCommands);
 
 		// The game shows a picture one frame after it was drawn, but the pane stands in its new place at once.
-		// The glass is so near that the few millimetres the head moves meanwhile are a degree outside.
+		// The glass is so near that the few millimetres the head moves meanwhile are a degree outside. All of the picture
+		// has to be drawn for the same place of the eye, or its parts jump to and fro.
 		if (m_vShownEye == vector.Zero)
 			m_vShownEye = m_vEye;
 
-		m_Pane.Follow(m_vShownEye, m_vEye, m_fFar);
+		m_Pane.Follow(m_vShownEye, m_vTrueEye, m_fFar);
 		m_vShownEye = m_vEye;
 	}
 
@@ -457,7 +472,7 @@ class RIS_GlassDisplay : RIS_Display
 	//! \return unit vector in the coordinates of the part
 	protected vector ToGlass(vector worldDirection)
 	{
-		return m_Part.VectorToLocal(worldDirection.Normalized());
+		return m_Vehicle.VectorToLocal(worldDirection.Normalized()).InvMultiply3(m_mPart);
 	}
 
 	//------------------------------------------------------------------------------------------------

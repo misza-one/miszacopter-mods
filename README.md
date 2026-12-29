@@ -4,7 +4,7 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 
 ![Ka-52 cockpit at dusk, with marked targets on the moving map](pictures/cockpit.jpg)
 
-**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.9.2 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
+**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.9.3 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
 
 ## What it does
 

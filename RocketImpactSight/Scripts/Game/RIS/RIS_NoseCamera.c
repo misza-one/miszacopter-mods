@@ -46,6 +46,11 @@ class RIS_NoseCamera : Managed
 	protected static const float OWN_SIDE = 60;
 	protected static const float OWN_UP = 8;
 	protected static const float OWN_END = 16;
+
+	//! Ahead it would see the picture of the pilot's head-up display, which stands before the nose. So the picture begins
+	//! behind that, in metres.
+	protected static const float HUD_END = 7;
+
 	protected static const float BEFORE_GROUND = 0.8;
 
 	//! Smallest vehicle it can catch, as a part of the height of the picture
@@ -329,17 +334,18 @@ class RIS_NoseCamera : Managed
 	//! \return metres from the camera to where its picture begins
 	protected float FindNear(vector window, vector line, float view)
 	{
+		float end = OWN_END;
 		if (Math.AbsFloat(m_fAzimuth) < OWN_SIDE && m_fElevation < OWN_UP)
-			return NEAR;
+			end = HUD_END;
 
 		// How deep the ground at the lower edge of the picture lies in it
 		float half = view * 0.5 * Math.DEG2RAD;
 		float down = half - Math.Asin(Math.Clamp(line[1], -1, 1));
 		if (down <= 0)
-			return OWN_END;
+			return end;
 
 		float ground = m_Obstacles.GetHeight(window) / Math.Max(Math.Sin(down), 0.001) * Math.Cos(half);
-		return Math.Clamp(ground * BEFORE_GROUND, NEAR, OWN_END);
+		return Math.Clamp(ground * BEFORE_GROUND, NEAR, end);
 	}
 
 	//------------------------------------------------------------------------------------------------

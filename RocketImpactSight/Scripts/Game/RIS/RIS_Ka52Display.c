@@ -154,9 +154,6 @@ class RIS_Ka52Display : RIS_GlassDisplay
 	//! The picture lies nearly 3 m from the eye instead of 24 cm
 	protected static const float PICTURE_FAR = 12;
 
-	//! Metres the pilot's eye may move before the instruments are drawn for its new place
-	protected static const float EYE_STEP = 0.0003;
-
 	//! The pilot's choice from the seat and in the view for aiming, it stays the same in the next helicopter
 	protected static int s_iSeatView;
 	protected static int s_iAimView;
@@ -258,7 +255,7 @@ class RIS_Ka52Display : RIS_GlassDisplay
 		if (isNew)
 			DrawInstruments(state);
 
-		if (isNew || m_fDrawnPicture != m_fPicture || vector.DistanceSq(m_vDrawnEye, m_vEye) > EYE_STEP * EYE_STEP)
+		if (isNew || m_fDrawnPicture != m_fPicture || m_vDrawnEye != m_vEye)
 			PlaceInstruments();
 
 		foreach (TriMeshDrawCommand instruments : m_aInstruments)
@@ -365,7 +362,7 @@ class RIS_Ka52Display : RIS_GlassDisplay
 			return false;
 
 		// Its middle has to be in the view
-		vector middle = m_Part.VectorToParent((top + bottom).Normalized());
+		vector middle = m_Vehicle.VectorToParent((top + bottom).Normalized().Multiply3(m_mPart));
 		float away = Math.Acos(Math.Clamp(vector.Dot(middle, camera[2]), -1, 1)) * Math.RAD2DEG * RIS_Pane.GetPixelsPerDegree();
 		return away < Math.Max(height, screen) * 0.5;
 	}

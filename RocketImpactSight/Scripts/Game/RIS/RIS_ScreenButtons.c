@@ -108,14 +108,14 @@ class RIS_ScreenButtons : RIS_Switch
 		buttons.m_Mark = new RIS_ButtonMark(buttons, MARK, MARK_MATERIAL);
 		buttons.m_Marks = RIS_ButtonMarks.Create(part, place, buttons);
 		IEntity vehicle = part.GetRootParent();
-		vector world[4];
-		part.GetWorldTransform(world);
+		vector within[4];
+		RIS_PartPlace.Get(vehicle, part, within);
 		for (int i = 0; i < 3; i++)
 		{
-			buttons.m_vPlace[i] = vehicle.VectorToLocal(place[i].Multiply3(world));
+			buttons.m_vPlace[i] = place[i].Multiply3(within);
 		}
 
-		buttons.m_vPlace[3] = vehicle.CoordToLocal(place[3].Multiply4(world));
+		buttons.m_vPlace[3] = place[3].Multiply4(within);
 		buttons.m_Screen = screen;
 		buttons.FindOthers(vehicle);
 		return buttons;
