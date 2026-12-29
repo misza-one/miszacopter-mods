@@ -34,7 +34,7 @@ class RIS_ScreenPage : RIS_LinePicture
 	protected static const vector GREEN = "60 230 100";
 	protected static const vector DARK_GREEN = "20 100 46";
 	protected static const vector YELLOW = "255 220 60";
-	protected static const vector RED = "255 60 45";
+	protected static const vector RED = "255 0 0";
 	protected static const vector GREY = "72 80 74";
 
 	//! The marks of the crew. A screen glows, and that turns every other red into pink.
@@ -206,6 +206,12 @@ class RIS_ScreenPage : RIS_LinePicture
 			vector color = WHITE;
 			if (HINTS[i].IsEmpty())
 				color = GREY;
+
+			// The way to the page that tells of missiles and radars, on every screen
+			if (i == DEFENCE && state.m_Defence && state.m_Defence.IsAttacked())
+				color = RED;
+			else if (i == DEFENCE && state.m_Defence && state.m_Defence.IsTracked())
+				color = YELLOW;
 
 			WriteLabel(name, i, color, i == GetNumber());
 		}

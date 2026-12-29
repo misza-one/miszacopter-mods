@@ -48,12 +48,27 @@ class RIS_DefencePage : RIS_ScreenPage
 				AddSector(x, y, sector * SECTOR, color);
 		}
 
+		// Where a missile comes from, its red sign is enough
+		foreach (int radar : state.m_Defence.m_aRadars)
+		{
+			if (!state.m_Defence.m_aSectors.Contains(radar))
+				AddSector(x, y, radar * SECTOR, YELLOW);
+		}
+
 		float left = 0.075 * s;
 		float top = 0.12 * s;
 		if (isIncoming)
 			Write("PAKETA", left, top, LETTER, RED, -1);
 		else if (state.m_Defence.IsAttacked())
 			Write("nyCK", left, top, LETTER, YELLOW, -1);
+		else if (state.m_Defence.IsTracked())
+			Write("Oblyq", left, top, LETTER, YELLOW, -1);
+
+		// Which radar it is
+		foreach (int n, string name : state.m_Defence.m_aRadarNames)
+		{
+			Write(name, s - left, top + n * 0.06 * s, LETTER, YELLOW, 1);
+		}
 
 		// The words on the switch of the real one: whether flares go out by themselves
 		bool isAutomatic;

@@ -14,6 +14,26 @@ modded class SCR_HelicopterControllerComponent
 	//! Null where the warner of WCS misses no missile
 	protected ref RIS_MissileWatch m_RIS_MissileWatch;
 
+	//! Null until somebody tells of a radar or a missile
+	protected ref RIS_ThreatAlarm m_RIS_Alarm;
+
+	//! Only the Ka-52 speaks, which is the one with the screens
+	protected ref RIS_VoiceAlarm m_RIS_Voice;
+
+	//! Where each radar stands that has the helicopter, what it is called on the screens, and whether a missile of it comes
+	//! (RIS_EThreat). Only the server knows who has told of it. The game tells only of the one that has changed, so all three
+	//! have to ask for it.
+	[RplProp(onRplName: "RIS_SoundAlarm")]
+	protected ref array<vector> m_aRIS_Threats = {};
+
+	[RplProp(onRplName: "RIS_SoundAlarm")]
+	protected ref array<string> m_aRIS_ThreatNames = {};
+
+	[RplProp(onRplName: "RIS_SoundAlarm")]
+	protected ref array<int> m_aRIS_ThreatStates = {};
+
+	protected ref array<IEntity> m_aRIS_Threatening = {};
+
 	//! What the crew has chosen on the radar. There is one radar, so this is the same for everybody. But the pilot and the
 	//! gunner have a target each.
 	[RplProp()]
@@ -101,11 +121,7 @@ modded class SCR_HelicopterControllerComponent
 	//! \return null when that one of the crew has taken no vehicle
 	IEntity RIS_GetRadarTarget(RIS_ESeat seat)
 	{
-		RplId target = RIS_GetTargetId(seat);
-		if (!target.IsValid())
-			return null;
-
-		return IEntity.Cast(Replication.FindItem(target));
+		return RIS_NetworkNumber.Find(RIS_GetTargetId(seat));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -399,6 +415,64 @@ modded class SCR_HelicopterControllerComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Only on the server. Other addons call it by its name, when a radar follows the helicopter and when it fires at it. The
+	//! crew hears that from any distance.
+	//! \param[in] source the battery
+	//! \param[in] state what it does now (RIS_EThreat), NONE when it has lost the helicopter
+	//! \param[in] name what the radar is called, in the letters of the screens (RIS_Strokes)
+	void RIS_SetThreat(IEntity source, int state, string name)
+	{
+		// What was deleted in the meantime does not threaten anybody
+		for (int i = m_aRIS_Threatening.Count() - 1; i >= 0; i--)
+		{
+			if (m_aRIS_Threatening[i] && m_aRIS_Threatening[i] != source)
+				continue;
+
+			m_aRIS_Threatening.Remove(i);
+			m_aRIS_Threats.Remove(i);
+			m_aRIS_ThreatNames.Remove(i);
+			m_aRIS_ThreatStates.Remove(i);
+		}
+
+		if (state != RIS_EThreat.NONE && source)
+		{
+			m_aRIS_Threatening.Insert(source);
+			m_aRIS_Threats.Insert(source.GetOrigin());
+			m_aRIS_ThreatNames.Insert(name);
+			m_aRIS_ThreatStates.Insert(state);
+		}
+
+		Replication.BumpMe();
+		RIS_SoundAlarm();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RIS_SoundAlarm()
+	{
+		if (System.IsConsoleApp())
+			return;
+
+		if (!m_RIS_Alarm)
+			m_RIS_Alarm = new RIS_ThreatAlarm(GetOwner());
+
+		m_RIS_Alarm.Set(m_aRIS_Threats, m_aRIS_ThreatStates, m_aRIS_ThreatNames);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return null while nobody has told of anything
+	RIS_ThreatAlarm RIS_GetThreatAlarm()
+	{
+		return m_RIS_Alarm;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true when a voice tells of radars and missiles, so that no other alarm has to sound
+	bool RIS_IsAlarmSpoken()
+	{
+		return m_RIS_Voice != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	RIS_MissileWatch RIS_GetMissileWatch()
 	{
 		return m_RIS_MissileWatch;
@@ -425,6 +499,9 @@ modded class SCR_HelicopterControllerComponent
 
 		if (!m_RIS_Screens)
 			m_RIS_Screens = RIS_Screens.Create(vehicle, m_RIS_Radar);
+
+		if (!m_RIS_Voice && m_RIS_Screens)
+			m_RIS_Voice = RIS_VoiceAlarm.Create(vehicle, this, m_RIS_Screens.GetDefence());
 
 		if (isPilot && !m_RIS_Sight)
 			m_RIS_Sight = new RIS_ImpactSight(vehicle, this, m_RIS_Radar, m_RIS_Screens);

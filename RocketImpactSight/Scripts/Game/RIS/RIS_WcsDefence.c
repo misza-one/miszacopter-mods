@@ -35,6 +35,11 @@ class RIS_WcsDefence : Managed
 	ref array<int> m_aSectors = {};
 	ref array<bool> m_aIncoming = {};
 
+	//! The same for each radar that has the helicopter, and what they are called. These the crew hears itself, so no rule of
+	//! the server for missiles is asked.
+	ref array<int> m_aRadars = {};
+	ref array<string> m_aRadarNames = {};
+
 	//! True while the alarm sounds
 	bool m_bAlarm;
 
@@ -66,10 +71,41 @@ class RIS_WcsDefence : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return null when WCS is missing
+	GenericComponent GetWarner()
+	{
+		return m_Warner;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return true while something tells of missiles
 	bool IsAttacked()
 	{
 		return m_bAlarm || m_bFlares || !m_aSectors.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while a radar has the helicopter
+	bool IsTracked()
+	{
+		return !m_aRadars.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddRadars()
+	{
+		m_aRadars.Clear();
+		m_aRadarNames.Clear();
+		if (!m_Crew || !m_Crew.RIS_GetThreatAlarm())
+			return;
+
+		m_aRadarNames = m_Crew.RIS_GetThreatAlarm().GetNames();
+		foreach (vector place : m_Crew.RIS_GetThreatAlarm().GetPlaces())
+		{
+			int sector = RIS_MissileWatch.GetSector(m_Crew.GetOwner(), place);
+			if (!m_aRadars.Contains(sector))
+				m_aRadars.Insert(sector);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -120,10 +156,11 @@ class RIS_WcsDefence : Managed
 
 		m_iFlares = flares;
 		m_bFlares = now - m_fFlared < FLARE_TIME && now - m_fByHand > HAND_TIME;
+		AddRadars();
 		if (!m_Warner)
 			return;
 
-		m_bAlarm = RIS_MissileWatch.IsSounding(m_Warner, now);
+		m_bAlarm = RIS_MissileWatch.IsSounding(m_Warner, now) || m_Crew && m_Crew.RIS_GetThreatAlarm() && m_Crew.RIS_GetThreatAlarm().IsOn();
 		AddWarnings();
 		if (m_Crew && m_Crew.RIS_GetMissileWatch())
 			m_Crew.RIS_GetMissileWatch().AddDirections(now, m_aSectors, m_aIncoming);

@@ -20,7 +20,7 @@ class RIS_RadarContact : Managed
 	void RIS_RadarContact(notnull IEntity entity, vector position, float time)
 	{
 		m_Entity = entity;
-		m_Id = Replication.FindItemId(entity);
+		m_Id = RIS_NetworkNumber.Get(entity);
 		m_bIsHelicopter = entity.FindComponent(SCR_HelicopterControllerComponent) != null;
 		m_vPosition = position;
 		m_fSeen = time;

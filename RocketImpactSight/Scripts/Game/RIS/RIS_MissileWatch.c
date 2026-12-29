@@ -40,6 +40,7 @@ class RIS_MissileWatch : Managed
 	protected static const float MOVED = 5;
 
 	protected IEntity m_Vehicle;
+	protected SCR_HelicopterControllerComponent m_Crew;
 	protected GenericComponent m_Warner;
 	protected ref RIS_Flares m_Flares;
 	protected int m_iFlares = -1;
@@ -80,6 +81,7 @@ class RIS_MissileWatch : Managed
 	{
 		m_Vehicle = vehicle;
 		m_Warner = warner;
+		m_Crew = SCR_HelicopterControllerComponent.Cast(vehicle.FindComponent(SCR_HelicopterControllerComponent));
 		m_Flares = new RIS_Flares(vehicle);
 		m_Info = INFO.ToType();
 		m_Flight = FLIGHT.ToType();
@@ -103,13 +105,34 @@ class RIS_MissileWatch : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \return true for so many seconds after the alarm has begun
-	static bool IsSounding(notnull GenericComponent warner, float now, float seconds = SOUND_TIME)
+	//! \return when the alarm has begun the last time, in seconds, zero or less before the first one
+	static float GetSounded(notnull GenericComponent warner)
 	{
 		// It begins with a time before the world began
 		float sounded;
 		int field = RIS_WcsLink.FindField(warner.Type(), SOUNDED);
-		return field >= 0 && warner.Type().GetVariableValue(warner, field, sounded) && sounded > 0 && now - sounded * 0.001 < seconds;
+		if (field < 0 || !warner.Type().GetVariableValue(warner, field, sounded))
+			return 0;
+
+		return sounded * 0.001;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true for so many seconds after the alarm has begun
+	static bool IsSounding(notnull GenericComponent warner, float now, float seconds = SOUND_TIME)
+	{
+		float sounded = GetSounded(warner);
+		return sounded > 0 && now - sounded < seconds;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the alarm for missiles that others have told of, null while none of them comes
+	protected RIS_ThreatAlarm GetThreats()
+	{
+		if (!m_Crew || !m_Crew.RIS_GetThreatAlarm() || !m_Crew.RIS_GetThreatAlarm().IsOn())
+			return null;
+
+		return m_Crew.RIS_GetThreatAlarm();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -205,31 +228,87 @@ class RIS_MissileWatch : Managed
 	void AddDirections(float now, notnull array<int> sectors, notnull array<bool> incoming)
 	{
 		bool isLaunch, isComing;
-		if (m_aMissiles.IsEmpty() || !m_Vehicle || !GetRules(isLaunch, isComing))
+		RIS_ThreatAlarm threats = GetThreats();
+		if (m_aMissiles.IsEmpty() && !threats || !m_Vehicle || !GetRules(isLaunch, isComing))
 			return;
 
-		vector nose = m_Vehicle.GetWorldTransformAxis(2);
-		vector middle = m_Vehicle.GetOrigin();
 		foreach (RIS_Missile missile : m_aMissiles)
 		{
 			bool comes = isComing && missile.IsComing(now);
-			if (!comes && !isLaunch)
+			if (comes || isLaunch)
+				AddDirection(missile.m_vStart, comes, sectors, incoming);
+		}
+
+		if (!threats)
+			return;
+
+		foreach (int i, vector place : threats.GetPlaces())
+		{
+			if (threats.IsMissile(i))
+				AddDirection(place, isComing, sectors, incoming);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Adds what may be told to the lists, one entry for each missile, by the same rules as AddDirections
+	//! \param[inout] sectors,names from where it comes, and what the game calls it: a file or the name of a radar
+	void AddNames(float now, notnull array<int> sectors, notnull array<string> names)
+	{
+		bool isLaunch, isComing;
+		if (!m_Vehicle || !GetRules(isLaunch, isComing))
+			return;
+
+		foreach (RIS_Missile missile : m_aMissiles)
+		{
+			if (!isLaunch && !missile.IsComing(now))
 				continue;
 
-			vector way = missile.m_vStart - middle;
-			float bearing = (Math.Atan2(way[0], way[2]) - Math.Atan2(nose[0], nose[2])) * Math.RAD2DEG;
-			int sector = Math.Round(bearing / 45);
-			sector = (sector + 16) % 8;
-			int known = sectors.Find(sector);
-			if (known < 0)
-			{
-				sectors.Insert(sector);
-				incoming.Insert(comes);
-			}
-			else if (comes)
-			{
-				incoming[known] = true;
-			}
+			string name;
+			if (missile.m_Entity && missile.m_Entity.GetPrefabData())
+				name = missile.m_Entity.GetPrefabData().GetPrefabName();
+
+			sectors.Insert(GetSector(m_Vehicle, missile.m_vStart));
+			names.Insert(name);
+		}
+
+		RIS_ThreatAlarm threats = GetThreats();
+		if (!threats)
+			return;
+
+		foreach (int i, vector place : threats.GetPlaces())
+		{
+			if (!threats.IsMissile(i))
+				continue;
+
+			sectors.Insert(GetSector(m_Vehicle, place));
+			names.Insert(threats.GetName(i));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return 0 when that place is ahead, then clockwise in steps of 45 degrees
+	static int GetSector(notnull IEntity vehicle, vector place)
+	{
+		vector nose = vehicle.GetWorldTransformAxis(2);
+		vector way = place - vehicle.GetOrigin();
+		float bearing = (Math.Atan2(way[0], way[2]) - Math.Atan2(nose[0], nose[2])) * Math.RAD2DEG;
+		int sector = Math.Round(bearing / 45);
+		return (sector + 16) % 8;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddDirection(vector place, bool comes, notnull array<int> sectors, notnull array<bool> incoming)
+	{
+		int sector = GetSector(m_Vehicle, place);
+		int known = sectors.Find(sector);
+		if (known < 0)
+		{
+			sectors.Insert(sector);
+			incoming.Insert(comes);
+		}
+		else if (comes)
+		{
+			incoming[known] = true;
 		}
 	}
 
@@ -264,7 +343,7 @@ class RIS_MissileWatch : Managed
 				continue;
 
 			m_aMissiles.Insert(new RIS_Missile(entity, start, m_Vehicle, now));
-			if (!IsSounding(m_Warner, now, SAME_TIME))
+			if (!IsSounding(m_Warner, now, SAME_TIME) && !GetThreats())
 				Tell(entity, start);
 		}
 	}

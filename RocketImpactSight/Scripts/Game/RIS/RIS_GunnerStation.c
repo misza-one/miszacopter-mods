@@ -155,6 +155,7 @@ class RIS_GunnerStation : RIS_FrameUser
 			return;
 		}
 
+		RIS_ZoomRelief.Tell(view);
 		m_Sight.Draw(m_Radar, m_Layer, m_Lock, eye, view, m_Vehicle.GetWorld().GetWorldTime() * 0.001);
 		if (m_Layer.IsWorking())
 			m_Range.Show(m_Layer.GetRange());

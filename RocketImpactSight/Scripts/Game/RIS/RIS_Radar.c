@@ -64,6 +64,9 @@ class RIS_Radar : Managed
 	//! Metres from the cross of a camera within which the crew sees what is there
 	protected static const float LOOK_NEAR = 30;
 
+	//! Metres beside the body of something that still count as a hit on it
+	protected static const float NEAR_BODY = 0.3;
+
 	//! Key of the game for the switches in the cockpit, and seconds after which it counts as held
 	protected static const string USE_ACTION = "PerformAction";
 	protected static const float HOLD_TIME = 0.5;
@@ -86,8 +89,12 @@ class RIS_Radar : Managed
 	//! The antenna, in the coordinates of the helicopter
 	protected static const vector ANTENNA = "0 1.2 4.5";
 
-	//! All vehicles there are, for all radars
+	//! All vehicles there are, for all radars, and what else a radar shall find, like the launcher of a battery. On a server
+	//! without a player only the latter.
 	protected static ref array<IEntity> s_aVehicles = {};
+
+	//! Those of them that are no vehicle and always stand at the same place
+	protected static ref array<IEntity> s_aStanding = {};
 
 	//! What the player has chosen last, for the next helicopter
 	protected static bool s_bOn;
@@ -195,10 +202,49 @@ class RIS_Radar : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every vehicle calls this once
+	//! Every vehicle calls this once. Other addons call it by its name for what is no vehicle and shall be found all the same:
+	//! something with a network of its own that does not move, on the server and in the game of every player.
 	static void Register(notnull IEntity vehicle)
 	{
 		s_aVehicles.Insert(vehicle);
+		if (Vehicle.Cast(vehicle))
+			return;
+
+		s_aStanding.RemoveItem(null);
+		s_aStanding.Insert(vehicle);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true for what a crew may take as its target
+	static bool CanBeTarget(IEntity entity)
+	{
+		return entity && (Vehicle.Cast(entity) || s_aStanding.Contains(entity));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return what is no vehicle and stands at that place, like a launcher, null when nothing does
+	static IEntity FindStanding(vector place)
+	{
+		foreach (IEntity entity : s_aStanding)
+		{
+			if (!entity || IsDestroyed(entity))
+				continue;
+
+			vector low, high;
+			entity.GetBounds(low, high);
+			vector local = entity.CoordToLocal(place);
+			bool isInside = true;
+			for (int i = 0; i < 3; i++)
+			{
+				if (local[i] < low[i] - NEAR_BODY || local[i] > high[i] + NEAR_BODY)
+					isInside = false;
+			}
+
+			if (isInside)
+				return entity;
+		}
+
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -426,7 +472,7 @@ class RIS_Radar : Managed
 			if (contact == m_Other.m_Contact)
 				source = m_Other.m_eSource;
 
-			m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, Replication.FindItemId(contact.m_Entity), source);
+			m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, RIS_NetworkNumber.Get(contact.m_Entity), source);
 			ShareTargets();
 			return;
 		}
@@ -822,7 +868,7 @@ class RIS_Radar : Managed
 			return;
 
 		IEntity entity = target.m_Contact.m_Entity;
-		RplId id = Replication.FindItemId(entity);
+		RplId id = RIS_NetworkNumber.Get(entity);
 		if (target.m_eSeat == RIS_ESeat.GUNNER && m_Gunner && m_Gunner.GetLocked() == entity)
 		{
 			m_Crew.RIS_TakeRadarTarget(target.m_eSeat, id, RIS_ETargetSource.GUNNER);
@@ -1175,7 +1221,7 @@ class RIS_Radar : Managed
 		{
 			isLost = !Watch(target.m_Contact);
 			if (target.m_Contact.m_Entity)
-				id = Replication.FindItemId(target.m_Contact.m_Entity);
+				id = RIS_NetworkNumber.Get(target.m_Contact.m_Entity);
 		}
 
 		if (!isLost || !mayDrop)
@@ -1290,7 +1336,7 @@ class RIS_Radar : Managed
 		if (m_Other.m_bHasPlace)
 			m_Crew.RIS_TakePlace(m_Own.m_eSeat, m_Other.m_vPlaceNow, m_Other.m_eSource);
 		else if (m_Other.m_Contact && m_Other.m_Contact.m_Entity)
-			m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, Replication.FindItemId(m_Other.m_Contact.m_Entity), m_Other.m_eSource);
+			m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, RIS_NetworkNumber.Get(m_Other.m_Contact.m_Entity), m_Other.m_eSource);
 
 		ShareTargets();
 	}
@@ -1379,7 +1425,7 @@ class RIS_Radar : Managed
 
 		m_Own.m_fWatched = m_fTime;
 		m_Page.Follow();
-		m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, Replication.FindItemId(found), RIS_ETargetSource.CAMERA);
+		m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, RIS_NetworkNumber.Get(found), RIS_ETargetSource.CAMERA);
 		ShareTargets();
 		return true;
 	}
@@ -1396,7 +1442,7 @@ class RIS_Radar : Managed
 		if (m_Own.m_Contact)
 			return entity && entity == m_Own.m_Contact.m_Entity;
 
-		return !entity && IsPlace(place);
+		return camera.IsOnPlace() && IsPlace(place);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1433,7 +1479,7 @@ class RIS_Radar : Managed
 			camera.Designate();
 		}
 
-		m_bOnRecalled = isRecalled && camera.GetFollowed(entity, place) && !entity;
+		m_bOnRecalled = isRecalled && camera.GetFollowed(entity, place) && camera.IsOnPlace();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1442,11 +1488,16 @@ class RIS_Radar : Managed
 	{
 		IEntity entity;
 		vector place;
-		if (IsInCamera(camera) || !camera.GetFollowed(entity, place))
+		if (!camera.GetFollowed(entity, place))
+			return;
+
+		// At a place it already looks at, the gunner has just designated what stands there
+		bool isThere = entity && m_Own.m_bHasPlace;
+		if (IsInCamera(camera) && !isThere)
 			return;
 
 		if (entity && s_aVehicles.Contains(entity))
-			m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, Replication.FindItemId(entity), RIS_ETargetSource.GUNNER);
+			m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, RIS_NetworkNumber.Get(entity), RIS_ETargetSource.GUNNER);
 		else if (m_Obstacles.GetHeight(place) > IN_THE_SKY)
 			return;
 		else
@@ -1534,7 +1585,7 @@ class RIS_Radar : Managed
 			if (m_Page)
 				m_Page.Follow();
 
-			m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, Replication.FindItemId(next.m_Entity));
+			m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, RIS_NetworkNumber.Get(next.m_Entity));
 			ShareTargets();
 			return true;
 		}
@@ -1627,6 +1678,14 @@ class RIS_Radar : Managed
 	static bool IsDestroyed(notnull IEntity vehicle)
 	{
 		SCR_DamageManagerComponent damage = SCR_DamageManagerComponent.GetDamageManager(vehicle);
-		return damage && damage.GetState() == EDamageState.DESTROYED;
+		if (!damage)
+			return false;
+
+		// What is no vehicle becomes a wreck in steps, and only the last one of them reaches everybody
+		SCR_DestructionMultiPhaseComponent steps = SCR_DestructionMultiPhaseComponent.Cast(damage);
+		if (steps && steps.GetNumDamagePhases() > 1 && steps.GetDamagePhase() >= steps.GetNumDamagePhases() - 1)
+			return true;
+
+		return damage.GetState() == EDamageState.DESTROYED;
 	}
 }

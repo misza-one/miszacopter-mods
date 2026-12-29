@@ -129,7 +129,7 @@ class RIS_TeamMarks
 	//! Somebody of that crew has seen that it is destroyed
 	void TellWreck(RplId helicopter, RplId vehicle)
 	{
-		IEntity entity = IEntity.Cast(Replication.FindItem(vehicle));
+		IEntity entity = RIS_NetworkNumber.Find(vehicle);
 		if (entity && RIS_Radar.IsDestroyed(entity))
 			Change(helicopter, vehicle, RIS_EMark.NONE);
 	}
@@ -190,7 +190,7 @@ class RIS_TeamMarks
 		for (int i = m_aMarks.Count() - 1; i >= 0; i--)
 		{
 			RIS_TeamMark mark = m_aMarks[i];
-			IEntity vehicle = IEntity.Cast(Replication.FindItem(mark.m_Vehicle));
+			IEntity vehicle = RIS_NetworkNumber.Find(mark.m_Vehicle);
 			bool isNewWreck = !mark.m_bIsWreck && vehicle && RIS_Radar.IsDestroyed(vehicle);
 			if (now - mark.m_fSeen > KEEP_TIME || isNewWreck && now - mark.m_fSeen < LOOK_TIME)
 			{

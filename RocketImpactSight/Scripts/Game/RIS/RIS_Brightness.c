@@ -34,12 +34,6 @@ class RIS_Brightness
 	protected static const ref array<float> MATERIAL_LIGHTS = {0.8, -1.5};
 	protected static const string MATERIAL_LIGHT = "EmissiveLV";
 
-	protected static const string FILE = "$profile:RIS_Settings.json";
-	protected static const string FILE_VALUE = "brightness";
-	protected static const string FILE_SCREENS = "screens";
-
-	protected static int s_iKnob = -1;
-	protected static int s_iScreenKnob = -1;
 	protected static float s_fBoost = 1;
 
 	//! True when the player has just turned it
@@ -101,18 +95,16 @@ class RIS_Brightness
 		if (knob == GetKnob())
 			return;
 
-		s_iKnob = knob;
-		Save();
+		RIS_Settings.s_iBrightness = knob;
+		RIS_Settings.Save();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! \return what the pilot has chosen, from 0 to 10
 	static int GetKnob()
 	{
-		if (s_iKnob < 0)
-			Load();
-
-		return s_iKnob;
+		RIS_Settings.Load();
+		return Math.ClampInt(RIS_Settings.s_iBrightness, 0, STEPS);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -136,17 +128,15 @@ class RIS_Brightness
 		if (knob == GetScreenKnob())
 			return;
 
-		s_iScreenKnob = knob;
-		Save();
+		RIS_Settings.s_iScreens = knob;
+		RIS_Settings.Save();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	static int GetScreenKnob()
 	{
-		if (s_iScreenKnob < 0)
-			Load();
-
-		return s_iScreenKnob;
+		RIS_Settings.Load();
+		return Math.ClampInt(RIS_Settings.s_iScreens, 0, STEPS);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -247,31 +237,5 @@ class RIS_Brightness
 			if (material)
 				material.SetParam(MATERIAL_LIGHT, MATERIAL_LIGHTS[i] + Math.Log2(boost));
 		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void Load()
-	{
-		s_iKnob = MIDDLE;
-		s_iScreenKnob = MIDDLE;
-		int knob;
-		JsonLoadContext file = new JsonLoadContext();
-		if (!FileIO.FileExists(FILE) || !file.LoadFromFile(FILE))
-			return;
-
-		if (file.ReadValue(FILE_VALUE, knob))
-			s_iKnob = Math.ClampInt(knob, 0, STEPS);
-
-		if (file.ReadValue(FILE_SCREENS, knob))
-			s_iScreenKnob = Math.ClampInt(knob, 0, STEPS);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void Save()
-	{
-		JsonSaveContext file = new JsonSaveContext();
-		file.WriteValue(FILE_VALUE, GetKnob());
-		file.WriteValue(FILE_SCREENS, GetScreenKnob());
-		file.SaveToFile(FILE);
 	}
 }

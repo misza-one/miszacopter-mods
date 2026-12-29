@@ -154,8 +154,19 @@ class RIS_Obstacles
 	//------------------------------------------------------------------------------------------------
 	protected bool CanHide(notnull IEntity entity, vector start = "0 0 0", vector direction = "0 0 0")
 	{
-		IEntity root = entity.GetRootParent();
-		return root != m_Carrier && root != m_Seen && !Projectile.Cast(entity);
+		if (Projectile.Cast(entity))
+			return false;
+
+		// What to look at can be a part of something larger, like the launcher of a battery, whose other parts do hide it
+		while (entity)
+		{
+			if (entity == m_Carrier || entity == m_Seen)
+				return false;
+
+			entity = entity.GetParent();
+		}
+
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------

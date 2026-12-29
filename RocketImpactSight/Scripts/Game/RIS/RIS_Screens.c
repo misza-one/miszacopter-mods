@@ -65,9 +65,11 @@ class RIS_Screens : Managed
 	protected ref RIS_Knob m_ZoomKnob = new RIS_Knob("RIS_CameraZoomKnob");
 	protected ref RIS_Knob m_MapKnob = new RIS_Knob("RIS_MapZoomKnob");
 
-	//! What the left screen showed before a missile came, -1 while there is none
+	//! What the left screen showed before a radar or a missile came, -1 while there is none. Until when that lasts, and until
+	//! when another missile belongs to the same attack.
 	protected int m_iBefore = -1;
 	protected float m_fAlarm;
+	protected float m_fAttack;
 
 	protected float m_fNextShine;
 
@@ -107,6 +109,12 @@ class RIS_Screens : Managed
 			m_aScreens.Insert(new RIS_Screen(part, this));
 			m_aScreens[i].SetPage(FindPage(s_aNumbers[i]));
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RIS_WcsDefence GetDefence()
+	{
+		return m_State.m_Defence;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -377,26 +385,34 @@ class RIS_Screens : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! While missiles are in the air, the left screen shows what is known of them
+	//! While a radar has the helicopter or missiles are in the air, the left screen shows what is known of them. Whoever
+	//! chooses another page there keeps it until the next missile comes.
 	protected void UpdateAlarm(float now)
 	{
 		RIS_Screen screen = m_aScreens[LEFT];
-		if (m_State.m_Defence.IsAttacked())
+		bool isThere = screen.GetPage().GetNumber() == RIS_ScreenPage.DEFENCE;
+		bool isAttacked = m_State.m_Defence.IsAttacked();
+		if (isAttacked || m_State.m_Defence.IsTracked())
 		{
-			if (now > m_fAlarm && screen.GetPage().GetNumber() != RIS_ScreenPage.DEFENCE)
+			if (!isThere && (now > m_fAlarm || isAttacked && now > m_fAttack))
 			{
 				m_iBefore = screen.GetPage().GetNumber();
 				screen.SetPage(FindPage(RIS_ScreenPage.DEFENCE));
 			}
 
 			m_fAlarm = now + ALARM_TIME;
+			if (isAttacked)
+				m_fAttack = m_fAlarm;
+
 			return;
 		}
 
 		if (m_iBefore < 0 || now < m_fAlarm)
 			return;
 
-		screen.SetPage(FindPage(m_iBefore));
+		if (isThere)
+			screen.SetPage(FindPage(m_iBefore));
+
 		m_iBefore = -1;
 	}
 

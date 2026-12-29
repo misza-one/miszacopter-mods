@@ -53,7 +53,7 @@ class RIS_TeamReport
 		array<RplId> wrecks = {};
 		foreach (RplId marked : crew.RIS_GetMarked())
 		{
-			IEntity entity = IEntity.Cast(Replication.FindItem(marked));
+			IEntity entity = RIS_NetworkNumber.Find(marked);
 			if (entity && RIS_Radar.IsDestroyed(entity))
 			{
 				if (!m_aWrecks.Contains(marked) && radar.IsLookedAt(entity))

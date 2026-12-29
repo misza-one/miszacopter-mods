@@ -73,7 +73,7 @@ modded class SCR_PlayerController
 	protected void RpcAsk_RIS_TakeRadarTarget(RplId helicopter, RIS_ESeat seat, RplId target, RIS_ETargetSource source)
 	{
 		SCR_HelicopterControllerComponent controller = RIS_FindHelicopter(helicopter);
-		if (controller && Vehicle.Cast(Replication.FindItem(target)))
+		if (controller && RIS_Radar.CanBeTarget(RIS_NetworkNumber.Find(target)))
 			controller.RIS_TakeRadarTarget(seat, target, source);
 	}
 

@@ -4,7 +4,7 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 
 ![Ka-52 cockpit at dusk, with marked targets on the moving map](pictures/cockpit.jpg)
 
-**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.9.4 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
+**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.9.6 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
 
 ## What it does
 
@@ -13,7 +13,9 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 - **Ka-52:** a radar shared by pilot and gunner, marks for hostile, unknown and own targets, and cockpit screens with radar, moving map, nose camera (television and thermal), defence page and systems page.
 - **Map page of the Ka-52:** shows what your paper map shows, with the same icons: bases, marks of your team, squads, tasks and names of places. Each group has its own button to switch it on or off.
 - **Targets for the team:** what the crew marks shows on the paper maps of its side, with the time it was seen last. The button ПРД on the map page switches that off for the helicopter, `shareMarksWithTeam` in `RIS_Server.json` (in the profile of the server) for everybody.
+- **Warnings in the Ka-52:** when a missile is in the air, the defence page opens by itself, with a tone and a Russian voice that names direction and type (Igla, Stinger). A server decides whether directions are told. Air defence mods can also report a radar that follows you and missiles from any distance (`RIS_Radar.Register`, `SCR_HelicopterControllerComponent.RIS_SetThreat`, both called by name). My own ones are not released yet.
 - **Gunner:** the cannon sets range and lead by itself. The fire lock works for the gunner too.
+- **Smooth zoom:** when a strong zoom costs too many frames, the picture of the gunner's camera is drawn at half resolution until you zoom out. The symbols stay sharp, and your saved graphics settings do not change. Only on screens with more than 1080 lines. `"fewerPixelsInSlowZoom": false` in `RIS_Settings.json` (profile folder of the game) switches it off.
 
 | | |
 |---|---|
@@ -73,5 +75,7 @@ Please do not send files of WCS or other mods, or code copied from them.
 ## Credits and licence
 
 Made for the helicopters by Worst Case Scenario (WCS). This repository contains none of their files. Unofficial, not affiliated with WCS or Bohemia Interactive.
+
+Voice warnings of the Ka-52 (`RocketImpactSight/Sounds/RIS_*.wav`): synthetic speech made with [Pokka](https://github.com/bgub/pokka) (Apache 2.0), voice preset from [Google FLEURS-R](https://huggingface.co/datasets/google/fleurs-r) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), modified.
 
 Licence: [Arma Public License Share Alike (APL-SA)](LICENSE.md). You may change and share it for Arma games, free of charge, if you name the author (misza.one) and keep the same licence.

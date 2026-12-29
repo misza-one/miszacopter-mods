@@ -2,7 +2,8 @@
 //! the pilot. Everything is looked up by name, because the sight also has to work without that addon.
 class RIS_WcsLink
 {
-	protected static const string SETTINGS = "WCS_Armament_MissionHeaderHelper";
+	protected static const string SETTINGS = "m_WCS_Armament_Settings";
+	protected static const string NO_HEAT = "m_bDisableThermalImaging";
 	protected static const string LOADOUT = "WCS_Armament_LoadoutComponent";
 	protected static const string STABILIZER = "WCS_Armament_TurretStabilizationComponent";
 	protected static const string STABILIZER_MODES = "WCS_EStabilizationMode";
@@ -85,16 +86,28 @@ class RIS_WcsLink
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! It reads the setting where WCS has it, in the header of the mission. The class of WCS that answers this question is not
+	//! Managed, so a script cannot hold an object of it, and without one its methods cannot be called by name.
 	//! \return true when the server takes the thermal cameras away from the vehicles of WCS
 	static bool IsHeatForbidden()
 	{
-		typename settings = SETTINGS.ToType();
-		if (!settings)
+		// A game that was started with a world instead of a mission only has it as a start parameter
+		string path;
+		MissionHeader header = GetGame().GetMissionHeader();
+		if (!header && System.GetCLIParam("MissionHeader", path) && !path.IsEmpty())
+			header = MissionHeader.ReadMissionHeader(path);
+
+		if (!header)
+			return false;
+
+		Managed settings;
+		int field = FindField(header.Type(), SETTINGS);
+		if (field < 0 || !header.Type().GetVariableValue(header, field, settings) || !settings)
 			return false;
 
 		bool isForbidden;
-		Class helper = settings.Spawn();
-		return helper && GetGame().GetScriptModule().Call(helper, "IsThermalImagingDisabled", false, isForbidden) && isForbidden;
+		field = FindField(settings.Type(), NO_HEAT);
+		return field >= 0 && settings.Type().GetVariableValue(settings, field, isForbidden) && isForbidden;
 	}
 
 	//------------------------------------------------------------------------------------------------

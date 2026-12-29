@@ -165,34 +165,54 @@ class RIS_GunnerCamera
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \return the vehicle it follows, null when it follows none
+	//! \return the vehicle it follows, null when it follows none. For WCS a launcher or a radar that stands on the ground is
+	//! only a place, but the crew has it as a target like a vehicle.
 	IEntity GetLocked()
 	{
 		IEntity entity;
+		vector place;
 		if (GetMode() == m_iOnEntity)
 			GetGame().GetScriptModule().Call(m_Stabilizer, "GetStabilizationTarget", false, entity);
+		else if (GetPlace(place))
+			entity = RIS_Radar.FindStanding(place);
 
 		return entity;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \param[out] entity the vehicle it follows, null for a place on the ground
+	//! \return true while it follows a place, whether something stands there or not
+	bool IsOnPlace()
+	{
+		return m_Stabilizer && GetMode() == m_iOnPlace;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[out] place the one it follows
+	//! \return false when it follows none
+	protected bool GetPlace(out vector place)
+	{
+		if (!IsOnPlace())
+			return false;
+
+		int field = RIS_WcsLink.FindField(m_Stabilizer.Type(), FOLLOWED_PLACE);
+		return field >= 0 && m_Stabilizer.Type().GetVariableValue(m_Stabilizer, field, place);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[out] entity the vehicle it follows, or what stands there, null for a place on the ground
 	//! \param[out] place where that is
 	//! \return false when it follows nothing
 	bool GetFollowed(out IEntity entity, out vector place)
 	{
 		entity = GetLocked();
-		if (entity)
-		{
-			place = RIS_Radar.GetMiddle(entity);
+		if (GetPlace(place))
 			return true;
-		}
 
-		if (GetMode() != m_iOnPlace)
+		if (!entity)
 			return false;
 
-		int field = RIS_WcsLink.FindField(m_Stabilizer.Type(), FOLLOWED_PLACE);
-		return field >= 0 && m_Stabilizer.Type().GetVariableValue(m_Stabilizer, field, place);
+		place = RIS_Radar.GetMiddle(entity);
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -254,7 +274,9 @@ class RIS_GunnerCamera
 		int result;
 		m_bIsTold = true;
 		RplId id = Replication.FindItemId(entity);
-		if (m_Stabilizer && id.IsValid())
+		if (!id.IsValid())
+			TurnToPlace(middle);
+		else if (m_Stabilizer)
 			GetGame().GetScriptModule().Call(m_Stabilizer, "SetStabilizationTarget", false, result, id, entity.CoordToLocal(middle));
 
 		return GetLocked() == entity;
