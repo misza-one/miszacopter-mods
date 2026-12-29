@@ -116,7 +116,7 @@ class RIS_MovingMap
 			m_Pane.SetVisible(m_bVisible);
 		}
 
-		m_Pane.FitPicture(vector.Distance(eye, m_Case.CoordToParent(m_vMiddle)));
+		m_Pane.FitPicture(RIS_PartPlace.GetDistance(eye, m_Case, m_vMiddle));
 		m_iFrames++;
 		if (m_iFrames <= WARM_UP)
 			return;

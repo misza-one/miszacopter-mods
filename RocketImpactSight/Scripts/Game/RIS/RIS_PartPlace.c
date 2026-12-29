@@ -19,4 +19,16 @@ class RIS_PartPlace
 		Math3D.MatrixCopy(place, local);
 		Math3D.MatrixMultiply4(bone, local, place);
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] eye place in the world, which has to fit where the vehicle is
+	//! \param[in] place in the coordinates of the part
+	//! \return metres from the one to the other
+	static float GetDistance(vector eye, notnull IEntity part, vector place)
+	{
+		IEntity vehicle = part.GetRootParent();
+		vector within[4];
+		Get(vehicle, part, within);
+		return vector.Distance(vehicle.CoordToLocal(eye), place.Multiply4(within));
+	}
 }

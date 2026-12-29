@@ -36,6 +36,24 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void RIS_AskShare(notnull SCR_HelicopterControllerComponent helicopter, bool shares)
+	{
+		Rpc(RpcAsk_RIS_Share, Replication.FindItemId(helicopter), shares);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RIS_AskTellTeam(notnull SCR_HelicopterControllerComponent helicopter, notnull array<RplId> vehicles, notnull array<vector> places, notnull array<float> ages, notnull array<RplId> wrecks)
+	{
+		Rpc(RpcAsk_RIS_TellTeam, Replication.FindItemId(helicopter), vehicles, places, ages, wrecks);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RIS_AskClearTeam(notnull SCR_HelicopterControllerComponent helicopter)
+	{
+		Rpc(RpcAsk_RIS_ClearTeam, Replication.FindItemId(helicopter));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void RIS_AskDropRadarTarget(notnull SCR_HelicopterControllerComponent helicopter, RIS_ESeat seat, RplId target, bool byKey)
 	{
 		Rpc(RpcAsk_RIS_DropRadarTarget, Replication.FindItemId(helicopter), seat, target, byKey);
@@ -84,6 +102,33 @@ modded class SCR_PlayerController
 		SCR_HelicopterControllerComponent controller = RIS_FindHelicopter(helicopter);
 		if (controller && vehicle.IsValid())
 			controller.RIS_SetMark(vehicle, mark);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_RIS_Share(RplId helicopter, bool shares)
+	{
+		SCR_HelicopterControllerComponent controller = RIS_FindHelicopter(helicopter);
+		if (controller)
+			controller.RIS_Share(shares);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_RIS_TellTeam(RplId helicopter, array<RplId> vehicles, array<vector> places, array<float> ages, array<RplId> wrecks)
+	{
+		SCR_HelicopterControllerComponent controller = RIS_FindHelicopter(helicopter);
+		if (controller && vehicles && places && ages && wrecks)
+			controller.RIS_TellTeam(vehicles, places, ages, wrecks, GetPlayerId());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_RIS_ClearTeam(RplId helicopter)
+	{
+		SCR_HelicopterControllerComponent controller = RIS_FindHelicopter(helicopter);
+		if (controller)
+			controller.RIS_ClearTeam();
 	}
 
 	//------------------------------------------------------------------------------------------------

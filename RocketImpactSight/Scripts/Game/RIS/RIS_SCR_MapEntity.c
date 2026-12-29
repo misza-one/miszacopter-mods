@@ -7,17 +7,23 @@ modded class SCR_MapEntity
 	//! Steps to a more detailed map than the game would show in so small a picture
 	protected static const int RIS_DETAIL = 1;
 
-	protected ref MapConfiguration m_RIS_Config;
+	//! One for each way the map is asked for
+	protected ref map<string, ref MapConfiguration> m_mRIS_Configs = new map<string, ref MapConfiguration>();
+	protected ref map<string, ref SCR_MapDescriptorDefaults> m_mRIS_Names = new map<string, ref SCR_MapDescriptorDefaults>();
 
 	//------------------------------------------------------------------------------------------------
 	//! Has to be called again whenever the player's own map was open in the meantime
+	//! \param[in] hasNames false to leave out the names of places and the small pictures
+	//! \param[in] larger how many times larger these are than on the paper map
 	//! \return false when the map cannot be drawn now
-	bool RIS_Prepare(notnull CanvasWidget widget)
+	bool RIS_Prepare(notnull CanvasWidget widget, bool hasNames = true, float larger = 1)
 	{
 		if (m_bIsOpen)
 			return false;
 
-		if (!m_RIS_Config)
+		string key = hasNames.ToString() + larger.ToString();
+		MapConfiguration config = m_mRIS_Configs.Get(key);
+		if (!config)
 		{
 			Resource resource = BaseContainerTools.LoadContainer(RIS_CONFIG);
 			if (!resource || !resource.IsValid())
@@ -27,12 +33,19 @@ modded class SCR_MapEntity
 			if (!source)
 				return false;
 
-			m_RIS_Config = new MapConfiguration();
-			SetupLayersAndProps(m_RIS_Config, source);
-			SetupDescriptorTypes(source.m_DescriptorDefaultsConfig);
+			config = new MapConfiguration();
+			SetupLayersAndProps(config, source);
+			foreach (SCR_DescriptorDefaultsBase kind : config.DescriptorDefsConfig.m_aDescriptorDefaults)
+			{
+				RIS_Resize(kind, hasNames, larger);
+			}
+
+			m_mRIS_Configs.Set(key, config);
+			m_mRIS_Names.Set(key, config.DescriptorDefsConfig);
 		}
 
-		InitLayers(m_RIS_Config);
+		SetupDescriptorTypes(m_mRIS_Names.Get(key));
+		InitLayers(config);
 		widget.SetSizeInUnits(Vector(m_iMapSizeX, m_iMapSizeY, 0));
 		EnableGrid(true);
 		EnableVisualisation(true);
@@ -40,6 +53,26 @@ modded class SCR_MapEntity
 		// The player's own map has to come back with the zoom and the place it had
 		m_bDoUpdate = true;
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] kind belongs to a configuration of our own, the paper map has another one
+	protected void RIS_Resize(notnull SCR_DescriptorDefaultsBase kind, bool isShown, float larger)
+	{
+		if (!isShown)
+			kind.m_bIsDefaultInvisible = true;
+
+		SCR_DescriptorDefIcon icon = SCR_DescriptorDefIcon.Cast(kind);
+		if (icon)
+			icon.m_iIconSize = icon.m_iIconSize * larger;
+
+		SCR_DescriptorDefIconText both = SCR_DescriptorDefIconText.Cast(kind);
+		if (both)
+			both.m_fTextSize = both.m_fTextSize * larger;
+
+		SCR_DescriptorDefText text = SCR_DescriptorDefText.Cast(kind);
+		if (text)
+			text.m_fTextSize = text.m_fTextSize * larger;
 	}
 
 	//------------------------------------------------------------------------------------------------

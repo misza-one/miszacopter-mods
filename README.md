@@ -4,13 +4,15 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 
 ![Ka-52 cockpit at dusk, with marked targets on the moving map](pictures/cockpit.jpg)
 
-**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.9.3 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
+**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.9.4 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
 
 ## What it does
 
 - **The sight shows where your rockets and shells will land if you fire now.** Speed, nose angle, wind, terrain, buildings and trees are taken into account. You see it where the real helicopter has it: on the glass of the Mi-24 and AH-1S, on the HUD of the Ka-52, in front of the eye in the AH-64D (with a pilot helmet on).
 - **Fire lock:** hold the trigger, and the weapon waits until the shot would hit your target. It is off at the start.
 - **Ka-52:** a radar shared by pilot and gunner, marks for hostile, unknown and own targets, and cockpit screens with radar, moving map, nose camera (television and thermal), defence page and systems page.
+- **Map page of the Ka-52:** shows what your paper map shows, with the same icons: bases, marks of your team, squads, tasks and names of places. Each group has its own button to switch it on or off.
+- **Targets for the team:** what the crew marks shows on the paper maps of its side, with the time it was seen last. The button ПРД on the map page switches that off for the helicopter, `shareMarksWithTeam` in `RIS_Server.json` (in the profile of the server) for everybody.
 - **Gunner:** the cannon sets range and lead by itself. The fire lock works for the gunner too.
 
 | | |

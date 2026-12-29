@@ -151,7 +151,7 @@ class RIS_WeaponWindows
 			widget.SetText(texts[i]);
 		}
 
-		if (m_Pane.FitPicture(vector.Distance(eye, m_Part.CoordToParent(m_vMiddle))))
+		if (m_Pane.FitPicture(RIS_PartPlace.GetDistance(eye, m_Part, m_vMiddle)))
 		{
 			int size = GetGame().GetWorkspace().DPIUnscale(m_Pane.GetPictureSize() * m_fLetters);
 			foreach (TextWidget text : m_aTexts)

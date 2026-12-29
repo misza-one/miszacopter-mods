@@ -64,6 +64,10 @@ modded class SCR_HelicopterControllerComponent
 	[RplProp()]
 	protected ref array<int> m_aRIS_Marks = {};
 
+	//! True while the paper maps of the own side show what the crew has marked
+	[RplProp()]
+	protected bool m_bRIS_Shares = true;
+
 	//------------------------------------------------------------------------------------------------
 	//! \return true while the local player flies a helicopter with unguided rockets
 	static bool RIS_IsSightInUse()
@@ -252,6 +256,92 @@ modded class SCR_HelicopterControllerComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return all vehicles with a mark
+	array<RplId> RIS_GetMarked()
+	{
+		return m_aRIS_Marked;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool RIS_IsSharing()
+	{
+		return m_bRIS_Shares;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For somebody of the crew: whether the own side sees the marks on its paper maps
+	void RIS_Share(bool shares)
+	{
+		RIS_TeamMarks team = RIS_TeamMarks.GetInstance();
+		if (!team)
+		{
+			m_bRIS_Shares = shares;
+			SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+			if (player)
+				player.RIS_AskShare(this, shares);
+
+			return;
+		}
+
+		m_bRIS_Shares = shares && team.IsAllowed();
+		if (!m_bRIS_Shares)
+			team.Clear(Replication.FindItemId(this), false);
+
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For somebody of the crew: what they have seen of the marked vehicles
+	//! \param[in] places,ages where each was and how many seconds ago
+	//! \param[in] wrecks which of them they have seen destroyed
+	//! \param[in] teller number of the player who tells it, 0 for that of this game
+	void RIS_TellTeam(notnull array<RplId> vehicles, notnull array<vector> places, notnull array<float> ages, notnull array<RplId> wrecks, int teller = 0)
+	{
+		RIS_TeamMarks team = RIS_TeamMarks.GetInstance();
+		if (!team)
+		{
+			SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+			if (player)
+				player.RIS_AskTellTeam(this, vehicles, places, ages, wrecks);
+
+			return;
+		}
+
+		if (!team.IsAllowed() && m_bRIS_Shares)
+			RIS_Share(false);
+
+		if (!m_bRIS_Shares)
+			return;
+
+		if (teller == 0)
+			teller = SCR_PlayerController.GetLocalPlayerId();
+
+		RplId own = Replication.FindItemId(this);
+		foreach (int i, RplId vehicle : vehicles)
+		{
+			if (places.IsIndexValid(i) && ages.IsIndexValid(i))
+				team.Tell(own, vehicle, RIS_GetMark(vehicle), places[i], ages[i], teller);
+		}
+
+		foreach (RplId wreck : wrecks)
+		{
+			team.TellWreck(own, wreck);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For somebody of the crew: the paper maps lose what the crew does not see any more
+	void RIS_ClearTeam()
+	{
+		RIS_TeamMarks team = RIS_TeamMarks.GetInstance();
+		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (team)
+			team.Clear(Replication.FindItemId(this), true);
+		else if (player)
+			player.RIS_AskClearTeam(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! For somebody of the crew. The mark belongs to the vehicle, so it comes back when that is found again.
 	void RIS_SetMark(RplId vehicle, RIS_EMark mark)
 	{
@@ -282,6 +372,10 @@ modded class SCR_HelicopterControllerComponent
 			m_aRIS_Marked.Insert(vehicle);
 			m_aRIS_Marks.Insert(mark);
 		}
+
+		RIS_TeamMarks team = RIS_TeamMarks.GetInstance();
+		if (team)
+			team.Change(Replication.FindItemId(this), vehicle, mark);
 
 		Replication.BumpMe();
 	}

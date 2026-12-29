@@ -4,9 +4,13 @@ class RIS_MapSheet : Managed
 	protected static const ResourceName LAYOUT = "{0651202E9F2646DE}UI/layouts/Map/Map.layout";
 	protected static const string MAP_WIDGET = "MapWidget";
 
+	//! How much larger names have to be than on the paper map. The picture believes in many more pixels than it has.
+	protected static const float NAMES = 4;
+
 	protected Widget m_wSheet;
 	protected CanvasWidget m_wMap;
 	protected bool m_bPrepared;
+	protected bool m_bHasNames;
 
 	//------------------------------------------------------------------------------------------------
 	void ~RIS_MapSheet()
@@ -51,12 +55,16 @@ class RIS_MapSheet : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \param[in] hasNames true when the names of places have to be readable, otherwise they are not there
 	//! \return true while the game does not need the map for itself
-	bool Prepare()
+	bool Prepare(bool hasNames)
 	{
 		SCR_MapEntity mapEntity = SCR_MapEntity.GetMapInstance();
-		if (!m_bPrepared && mapEntity && m_wMap)
-			m_bPrepared = mapEntity.RIS_Prepare(m_wMap);
+		if ((!m_bPrepared || hasNames != m_bHasNames) && mapEntity && m_wMap)
+		{
+			m_bHasNames = hasNames;
+			m_bPrepared = mapEntity.RIS_Prepare(m_wMap, hasNames, NAMES);
+		}
 
 		return m_bPrepared;
 	}
@@ -79,6 +87,16 @@ class RIS_MapSheet : Managed
 
 		shown = mapEntity.RIS_GetSheet(middle, ground, ground * height / width);
 		return mapEntity.RIS_Show(m_wMap, shown, width, height, width / ground);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return where that picture of a set lies in its texture, null when there is none
+	ImageDrawCommand GetImage(ResourceName images, string image)
+	{
+		if (!m_wMap || images.IsEmpty())
+			return null;
+
+		return m_wMap.CreateCommandFromImageSet(images, image, Vector(1, 1, 0));
 	}
 
 	//------------------------------------------------------------------------------------------------

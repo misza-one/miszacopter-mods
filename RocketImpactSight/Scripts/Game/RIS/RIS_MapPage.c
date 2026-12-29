@@ -1,11 +1,28 @@
 //! The map with the helicopter in the middle, north above, what the radar has found, and the target of the player, with a
 //! line to it. That of the other one of the crew is yellow with a word beside it. The
 //! helicopter is a white aeroplane in a light blue ring, whose distance stands beside it, like on the real page.
+//! Below the targets lies what the paper map of the player shows. That and the buttons for it are an addition.
 class RIS_MapPage : RIS_TargetPage
 {
 	protected static const int NEARER_BUTTON = 16;
 	protected static const int SCALE_BUTTON = 17;
 	protected static const int FARTHER_BUTTON = 18;
+
+	//! These switch what comes from the paper map
+	protected static const int POINTS_BUTTON = 10;
+	protected static const int TEAM_BUTTON = 11;
+	protected static const int GROUP_BUTTON = 12;
+	protected static const int TASKS_BUTTON = 24;
+	protected static const int NAMES_BUTTON = 22;
+
+	//! And this one whether the paper maps of the own side show what the crew has marked
+	protected static const int SHARE_BUTTON = 19;
+
+	//! Names stand there only with less ground than this from the left to the right, in metres. Their size is a part of the
+	//! width of the screen.
+	protected static const float NAMES_GROUND = 12500;
+	protected static const float NAME = 0.032;
+	protected static const float LETTER_WIDTH = 0.5;
 
 	//! Metres of ground from the left to the right edge, at most and at least
 	protected static const float WIDEST = 20000;
@@ -39,6 +56,16 @@ class RIS_MapPage : RIS_TargetPage
 	protected static const float OTHER_SIDE = 0.026;
 
 	protected ref RIS_MapSheet m_Sheet;
+	protected ref RIS_MapPoints m_Points = new RIS_MapPoints();
+	protected ref RIS_MapSymbols m_Symbols;
+	protected ref RIS_MapNames m_Names;
+
+	//! What lies on the map now, and where the distance of the ring stands, in pixels from the upper left corner
+	protected ref array<ref RIS_MapPoint> m_aPoints = {};
+	protected vector m_vRingNote;
+
+	//! Pictures of the paper map that were needed before, by their set and name. Null for one that is not there.
+	protected ref map<string, ref ImageDrawCommand> m_mImages = new map<string, ref ImageDrawCommand>();
 
 	//! Place in the middle of the map
 	protected vector m_vMiddle;
@@ -57,6 +84,12 @@ class RIS_MapPage : RIS_TargetPage
 			case NEARER_BUTTON: return "+";
 			case SCALE_BUTTON: return "M" + Math.Round(GetGround() * 0.001).ToString();
 			case FARTHER_BUTTON: return "-";
+			case POINTS_BUTTON: return "TqK";
+			case TEAM_BUTTON: return "METKi";
+			case GROUP_BUTTON: return "gPyn";
+			case TASKS_BUTTON: return "3Adq";
+			case NAMES_BUTTON: return "HA3B";
+			case SHARE_BUTTON: return "nPd";
 		}
 
 		return super.GetLabel(button);
@@ -70,15 +103,81 @@ class RIS_MapPage : RIS_TargetPage
 			case RIS_ScreenButtons.PICTURE: return "Map: Width " + GetKilometres(GetGround()) + " km";
 			case NEARER_BUTTON: return "Map: Zoom In";
 			case FARTHER_BUTTON: return "Map: Zoom Out";
+			case POINTS_BUTTON: return GetLayerHint(RIS_EMapLayer.POINTS, "Bases and Spawn Points");
+			case TEAM_BUTTON: return GetLayerHint(RIS_EMapLayer.TEAM, "Marks of the Team");
+			case GROUP_BUTTON: return GetLayerHint(RIS_EMapLayer.GROUP, "Squads");
+			case TASKS_BUTTON: return GetLayerHint(RIS_EMapLayer.TASKS, "Tasks");
+			case NAMES_BUTTON: return GetLayerHint(RIS_EMapLayer.NAMES, "Names of Places");
+			case SHARE_BUTTON: return GetShareHint();
 		}
 
 		return super.GetHint(button);
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected string GetShareHint()
+	{
+		if (!m_Radar)
+			return string.Empty;
+
+		if (m_Radar.IsSharing())
+			return "Marks: Hide from the Maps of the Team";
+
+		return "Marks: Show on the Maps of the Team";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string GetLayerHint(RIS_EMapLayer layer, string name)
+	{
+		if (RIS_MapPoints.IsShown(layer))
+			return "Map: Hide " + name;
+
+		return "Map: Show " + name;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the layer that this button switches, -1 for another button
+	protected static int GetLayer(int button)
+	{
+		switch (button)
+		{
+			case POINTS_BUTTON: return RIS_EMapLayer.POINTS;
+			case TEAM_BUTTON: return RIS_EMapLayer.TEAM;
+			case GROUP_BUTTON: return RIS_EMapLayer.GROUP;
+			case TASKS_BUTTON: return RIS_EMapLayer.TASKS;
+			case NAMES_BUTTON: return RIS_EMapLayer.NAMES;
+		}
+
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected bool IsChosen(int button)
+	{
+		int layer = GetLayer(button);
+		if (layer >= 0)
+			return RIS_MapPoints.IsShown(layer);
+
+		if (button == SHARE_BUTTON)
+			return m_Radar && m_Radar.IsSharing();
+
+		return super.IsChosen(button);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void Press(int button)
 	{
-		if (button == NEARER_BUTTON)
+		int layer = GetLayer(button);
+		if (layer >= 0)
+		{
+			RIS_MapPoints.Switch(layer);
+			m_Points.Refresh();
+		}
+		else if (button == SHARE_BUTTON && m_Radar)
+		{
+			m_Radar.Share(!m_Radar.IsSharing());
+		}
+		else if (button == NEARER_BUTTON)
 			Zoom(PRESS);
 		else if (button == FARTHER_BUTTON)
 			Zoom(-PRESS);
@@ -107,8 +206,15 @@ class RIS_MapPage : RIS_TargetPage
 	//------------------------------------------------------------------------------------------------
 	override bool Zoom(float part)
 	{
-		s_fZoom = Math.Clamp(s_fZoom + part, 0, 1);
+		ZoomTo(s_fZoom + part);
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] part from 0 for the most ground to 1 for the least
+	void ZoomTo(float part)
+	{
+		s_fZoom = Math.Clamp(part, 0, 1);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -124,25 +230,30 @@ class RIS_MapPage : RIS_TargetPage
 		m_Sheet = new RIS_MapSheet();
 		if (!m_Sheet.Create(picture, LEFT_EDGE, edge + TOP_EDGE))
 			m_Sheet = null;
+
+		m_Symbols = new RIS_MapSymbols(picture, LEFT_EDGE, TOP_EDGE, edge);
+		m_Names = new RIS_MapNames(picture, edge);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override void Detach()
 	{
 		m_Sheet = null;
+		m_Symbols = null;
+		m_Names = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override protected void Draw(notnull RIS_ScreenState state)
 	{
 		vector middle;
-		if (!m_Sheet || !m_Sheet.Prepare() || !m_Sheet.Show(state.m_Vehicle.GetOrigin(), GetGround(), middle))
+		if (!m_Sheet || !m_Symbols || !m_Sheet.Prepare(RIS_MapPoints.IsShown(RIS_EMapLayer.NAMES)) || !m_Sheet.Show(state.m_Vehicle.GetOrigin(), GetGround(), middle))
 			return;
 
 		m_vMiddle = middle;
 		float s = m_fPixels;
-		AddShade(state);
 		vector place = ToPicture(state.m_Vehicle.GetOrigin());
+		AddPoints(state);
 		if (m_Radar)
 			AddTargets(state, place);
 
@@ -150,6 +261,210 @@ class RIS_MapPage : RIS_TargetPage
 		AddRing(place);
 		AddHelicopter(place, ahead);
 		AddNote(GetCourse(ahead), 0.5 * s, 0.105 * s, 0, WHITE);
+		ShowNames(place);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What comes from the paper map
+	protected void AddPoints(notnull RIS_ScreenState state)
+	{
+		m_Symbols.Begin(GetShade(state));
+		m_aPoints = m_Points.Get(state.m_Vehicle, state.m_fTime);
+		foreach (RIS_MapPoint point : m_aPoints)
+		{
+			vector place = GetPlace(point);
+			if (IsInside(place))
+				AddPoint(point, place);
+		}
+
+		m_Symbols.End();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return pixels from the upper left corner of the screen
+	protected vector GetPlace(notnull RIS_MapPoint point)
+	{
+		vector place = ToPicture(point.m_vPosition);
+
+		// A task lies on what it is about, so it stands beside that as on the paper map
+		if (point.m_eLayer == RIS_EMapLayer.TASKS)
+			place[0] = place[0] + point.m_fSize * 0.8 * m_fPixels;
+
+		return place;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddPoint(notnull RIS_MapPoint point, vector place)
+	{
+		if (!point.m_sImage.IsEmpty() && AddImage(point, place))
+			return;
+
+		if (point.m_iIdentity >= 0 && m_Symbols.Add(point, place[0] / m_fPixels, place[1] / m_fHeight, point.m_fSize, point.m_fSize * m_fPixels / m_fHeight, m_fLight))
+			return;
+
+		float size = point.m_fSize * 0.5 * m_fPixels;
+		if (point.m_eLayer == RIS_EMapLayer.TASKS)
+		{
+			array<float> corners = {place[0], place[1] - size, place[0] + size, place[1] + size * 0.8, place[0] - size, place[1] + size * 0.8};
+			AddEdged(corners, point.m_vColor, true);
+			return;
+		}
+
+		// A place to come back is an empty circle, a player a full one
+		array<float> round = {};
+		if (point.m_eLayer == RIS_EMapLayer.GROUP)
+			size *= 0.6;
+
+		for (int angle = 0; angle < 360; angle += 30)
+		{
+			round.Insert(place[0] + Math.Sin(angle * Math.DEG2RAD) * size);
+			round.Insert(place[1] - Math.Cos(angle * Math.DEG2RAD) * size);
+		}
+
+		AddEdged(round, point.m_vColor, true);
+		if (point.m_eLayer == RIS_EMapLayer.GROUP)
+			AddArea(round, point.m_vColor);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return false when the game has no such picture
+	protected bool AddImage(notnull RIS_MapPoint point, vector place)
+	{
+		ImageDrawCommand source = GetImage(point.m_sImages, point.m_sImage);
+		if (!source)
+			return false;
+
+		// As on the paper map a dark edge lies below it
+		ImageDrawCommand edge = GetImage(point.m_sEdges, point.m_sImage);
+		if (edge)
+			AddPicture(edge, place, point, BLACK);
+
+		AddPicture(source, place, point, point.m_vColor);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return null when the game has no such picture
+	protected ImageDrawCommand GetImage(ResourceName images, string image)
+	{
+		if (images.IsEmpty() || image.IsEmpty())
+			return null;
+
+		string key = images + image;
+		ImageDrawCommand source;
+		if (m_mImages.Find(key, source))
+			return source;
+
+		source = m_Sheet.GetImage(images, image);
+		if (source && !source.m_pTexture)
+			source = null;
+
+		m_mImages.Set(key, source);
+		return source;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddPicture(notnull ImageDrawCommand source, vector place, notnull RIS_MapPoint point, vector color)
+	{
+		vector size = Vector(1, point.m_fRatio, 0) * point.m_fSize * m_fPixels;
+		int red = color[0] * m_fLight;
+		int green = color[1] * m_fLight;
+		int blue = color[2] * m_fLight;
+		ImageDrawCommand image = new ImageDrawCommand();
+		image.m_pTexture = source.m_pTexture;
+		for (int i = 0; i < 4; i++)
+		{
+			image.m_fUV[i] = source.m_fUV[i];
+		}
+
+		image.m_iFlags = source.m_iFlags | WidgetFlags.BLEND;
+		image.m_iColor = 0xFF000000 | red << 16 | green << 8 | blue;
+		image.m_Size = size;
+		image.m_Position = place - size * 0.5;
+		image.m_Pivot = size * 0.5;
+		image.m_fRotation = point.m_fTurn;
+		m_aCommands.Insert(image);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] place middle of a name in pixels, and half its width
+	//! \param[in] taken the same for all that must not be hidden
+	//! \param[in] size pixels of a letter
+	//! \return true when the name can stand there
+	protected bool IsFree(vector place, notnull array<vector> taken, float size)
+	{
+		vector half = Vector(place[2], 0, 0);
+		if (!IsInside(place - half) || !IsInside(place + half))
+			return false;
+
+		foreach (vector other : taken)
+		{
+			if (Math.AbsFloat(other[0] - place[0]) < other[2] + place[2] + size * 0.3 && Math.AbsFloat(other[1] - place[1]) < size * 1.3)
+				return false;
+		}
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Beside what they belong to, wherever they hide nothing. The most important ones come first.
+	//! \param[in] helicopter pixels from the upper left corner
+	protected void ShowNames(vector helicopter)
+	{
+		float size = NAME * m_fPixels;
+		m_Names.Begin(size, m_fLight);
+		if (GetGround() > NAMES_GROUND)
+		{
+			m_Names.End();
+			return;
+		}
+
+		// The numbers of the page, the helicopter and the targets
+		vector half = Vector(0, size, 0);
+		vector wide = Vector(0, 0, size * 1.2);
+		array<vector> taken = {helicopter - half + wide, helicopter + half + wide, m_vRingNote + wide, Vector(0.5 * m_fPixels, 0.09 * m_fPixels, size * 1.2)};
+		// Below stands what the target is, for the gunner that of the pilot as well
+		vector unused;
+		RIS_RadarContact other;
+		if (m_Radar && (m_Radar.GetAim(unused) || m_Radar.GetOtherAim(unused, other)))
+		{
+			vector note = Vector(0.32 * m_fPixels, m_fHeight - 0.085 * m_fPixels, 0.27 * m_fPixels);
+			taken.Insert(note);
+			if (m_Radar.IsGunner())
+				taken.Insert(note - Vector(0, 0.06 * m_fPixels, 0));
+		}
+
+		foreach (RIS_TargetSymbol symbol : m_aSymbols)
+		{
+			taken.Insert(Vector(symbol.m_fX, symbol.m_fY, SYMBOL * m_fPixels));
+		}
+
+		foreach (RIS_MapPoint task : m_aPoints)
+		{
+			if (task.m_eLayer == RIS_EMapLayer.TASKS)
+				taken.Insert(GetPlace(task) + Vector(0, 0, task.m_fSize * 0.4 * m_fPixels));
+		}
+
+		foreach (RIS_MapPoint point : m_aPoints)
+		{
+			if (point.m_sText.IsEmpty())
+				continue;
+
+			// Above it as on the paper map, or else below
+			vector away = Vector(0, point.m_fSize * 0.38 * m_fPixels + size * 0.6, 0);
+			vector place = ToPicture(point.m_vPosition) - away;
+			place[2] = point.m_sText.Length() * size * LETTER_WIDTH * 0.5;
+			if (!IsFree(place, taken, size))
+				place = place + away * 2;
+
+			if (!IsFree(place, taken, size))
+				continue;
+
+			taken.Insert(place);
+			m_Names.Add(point.m_sText, place[0] / m_fPixels, place[1] / m_fHeight);
+		}
+
+		m_Names.End();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -242,16 +557,10 @@ class RIS_MapPage : RIS_TargetPage
 
 	//------------------------------------------------------------------------------------------------
 	//! The game's map is made for paper, on a screen it would be blinding
-	protected void AddShade(notnull RIS_ScreenState state)
+	//! \return how much of its light has to go, from 0 to 1
+	protected static float GetShade(notnull RIS_ScreenState state)
 	{
-		float light = state.m_fLight * Math.Lerp(NIGHT_LIGHT, DAY_LIGHT, state.m_fDay);
-		int shade = 255 * (1 - Math.Clamp(light, 0, 1));
-		float edge = LEFT_EDGE * m_fPixels;
-		float top = TOP_EDGE * m_fPixels;
-		PolygonDrawCommand area = new PolygonDrawCommand();
-		area.m_Vertices = {edge, top, m_fPixels - edge, top, m_fPixels - edge, m_fHeight - top, edge, m_fHeight - top};
-		area.m_iColor = shade << 24;
-		m_aCommands.Insert(area);
+		return 1 - Math.Clamp(state.m_fLight * Math.Lerp(NIGHT_LIGHT, DAY_LIGHT, state.m_fDay), 0, 1);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -357,6 +666,7 @@ class RIS_MapPage : RIS_TargetPage
 		}
 
 		AddEdged(corners, BLUE, true);
+		m_vRingNote = place + Vector(radius * 0.74 + 0.035 * m_fPixels, radius * 0.74 + 0.015 * m_fPixels, 0);
 		AddNote(GetKilometres(distance), place[0] + radius * 0.74, place[1] + radius * 0.74 + 0.03 * m_fPixels, -1, WHITE);
 	}
 

@@ -59,9 +59,11 @@ class RIS_Screens : Managed
 	protected ref array<ref RIS_ScreenPage> m_aPages = {};
 	protected ref array<ref RIS_PagePicture> m_aPictures = {};
 	protected ref RIS_CameraPage m_Camera;
+	protected ref RIS_MapPage m_Map;
 	protected ref RIS_ScreenState m_State = new RIS_ScreenState();
 	protected ref RIS_ScreenView m_View = new RIS_ScreenView();
 	protected ref RIS_Knob m_ZoomKnob = new RIS_Knob("RIS_CameraZoomKnob");
+	protected ref RIS_Knob m_MapKnob = new RIS_Knob("RIS_MapZoomKnob");
 
 	//! What the left screen showed before a missile came, -1 while there is none
 	protected int m_iBefore = -1;
@@ -93,7 +95,8 @@ class RIS_Screens : Managed
 		m_State.m_Gunner = RIS_GunnerCamera.Find(vehicle);
 		m_Camera = new RIS_CameraPage(vehicle);
 		radar.SetPage(m_Camera);
-		m_aPages = {new RIS_MapPage(radar), new RIS_SystemsPage(), new RIS_DefencePage(), new RIS_RadarPage(radar), m_Camera};
+		m_Map = new RIS_MapPage(radar);
+		m_aPages = {m_Map, new RIS_SystemsPage(), new RIS_DefencePage(), new RIS_RadarPage(radar), m_Camera};
 		foreach (RIS_ScreenPage page : m_aPages)
 		{
 			m_aPictures.Insert(new RIS_PagePicture(page));
@@ -302,6 +305,9 @@ class RIS_Screens : Managed
 		if (m_ZoomKnob.Update())
 			m_Camera.ZoomTo(m_ZoomKnob.GetPart());
 
+		if (m_MapKnob.Update())
+			m_Map.ZoomTo(m_MapKnob.GetPart());
+
 		bool isLookedAt;
 		foreach (RIS_Screen screen : m_aScreens)
 		{
@@ -364,9 +370,8 @@ class RIS_Screens : Managed
 		if (IsShown(m_Camera))
 			return m_Camera;
 
-		RIS_ScreenPage page = FindPage(RIS_ScreenPage.NAVIGATION);
-		if (IsShown(page))
-			return page;
+		if (IsShown(m_Map))
+			return m_Map;
 
 		return null;
 	}

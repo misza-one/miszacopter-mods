@@ -61,6 +61,9 @@ class RIS_Radar : Managed
 	//! Metres between two places that count as the same
 	static const float SAME_PLACE = 2;
 
+	//! Metres from the cross of a camera within which the crew sees what is there
+	protected static const float LOOK_NEAR = 30;
+
 	//! Key of the game for the switches in the cockpit, and seconds after which it counts as held
 	protected static const string USE_ACTION = "PerformAction";
 	protected static const float HOLD_TIME = 0.5;
@@ -112,6 +115,9 @@ class RIS_Radar : Managed
 	protected ref RIS_HeldKey m_ClearKey = new RIS_HeldKey(CLEAR_ACTION, MARK_CONTEXT);
 	protected ref RIS_Knob m_RangeKnob = new RIS_Knob("RIS_RadarRangeKnob");
 	protected ref array<ref RIS_RadarContact> m_aContacts = {};
+
+	//! For the paper maps of the own side
+	protected ref RIS_TeamReport m_Report = new RIS_TeamReport();
 
 	//! What it has lost, and which of it the player has chosen as their target, null while that is something else
 	protected ref RIS_RadarMemory m_Memory = new RIS_RadarMemory();
@@ -268,6 +274,7 @@ class RIS_Radar : Managed
 		m_Memory.Update(m_aContacts, now, m_fTime);
 		UpdateMarks(passed);
 		FollowRecalled();
+		m_Report.Update(this, m_Crew, m_aContacts, now, m_fTime);
 		UpdateButton(passed);
 
 		// Without the radar the key is only for the targets there are, for what is remembered and for what the camera in the nose
@@ -485,9 +492,14 @@ class RIS_Radar : Managed
 	protected void ClearOld(bool all)
 	{
 		if (all)
+		{
 			m_Memory.Clear();
+			m_Crew.RIS_ClearTeam();
+		}
 		else
+		{
 			m_Memory.ClearUnmarked();
+		}
 
 		m_aPassedTraces.Clear();
 		SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.TOGGLE_OFF);
@@ -542,7 +554,45 @@ class RIS_Radar : Managed
 			mark = RIS_EMark.NONE;
 
 		m_Crew.RIS_SetMark(vehicle, mark);
+		m_Report.Forget(vehicle);
+		m_Report.Hurry();
 		SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.TOGGLE_ON);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while the own side sees the marks on its paper maps
+	bool IsSharing()
+	{
+		return m_Crew.RIS_IsSharing();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Share(bool shares)
+	{
+		m_Crew.RIS_Share(shares);
+		m_Report.Hurry();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] entity something the radar does not take for a target any more
+	//! \return true while the beam reaches it or a camera is on it, so that the crew knows what has become of it
+	bool IsLookedAt(notnull IEntity entity)
+	{
+		vector middle = GetMiddle(entity);
+		vector place;
+		IEntity followed;
+		if (m_Page && m_Page.GetPlace(place) && vector.Distance(place, middle) < LOOK_NEAR)
+			return true;
+
+		if (m_Gunner && m_Gunner.GetFollowed(followed, place) && (followed == entity || vector.Distance(place, middle) < LOOK_NEAR))
+			return true;
+
+		float distance;
+		float bearing = GetBearing(middle, distance);
+		if (!IsOn() || Math.AbsFloat(bearing) > SECTOR || distance < NEAREST || distance > GetRange())
+			return false;
+
+		return m_Obstacles.CanSee(m_Vehicle.CoordToParent(ANTENNA), entity, middle);
 	}
 
 	//------------------------------------------------------------------------------------------------
