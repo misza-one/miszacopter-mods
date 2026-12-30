@@ -50,6 +50,9 @@ class RIS_Screens : Managed
 	//! Numbers of the pages on the screens, for the next helicopter
 	protected static ref array<int> s_aNumbers = {RIS_ScreenPage.SYSTEMS, RIS_ScreenPage.CAMERA, RIS_ScreenPage.RADAR, RIS_ScreenPage.RADAR};
 
+	//! True after the first helicopter, from then on they are what the player has chosen
+	protected static bool s_bHasBegun;
+
 	protected ref array<ref RIS_Screen> m_aScreens = {};
 
 	//! Those before the seat of the player, from the left to the right
@@ -104,6 +107,11 @@ class RIS_Screens : Managed
 			m_aPictures.Insert(new RIS_PagePicture(page));
 		}
 
+		// For the camera the game draws the world a second time. A console shows it only to who calls it.
+		if (!s_bHasBegun && RIS_Settings.IsConsole())
+			s_aNumbers[RIGHT] = RIS_ScreenPage.NAVIGATION;
+
+		s_bHasBegun = true;
 		foreach (int i, IEntity part : parts)
 		{
 			m_aScreens.Insert(new RIS_Screen(part, this));

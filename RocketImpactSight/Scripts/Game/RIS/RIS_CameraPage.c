@@ -20,8 +20,9 @@ class RIS_CameraPage : RIS_ScreenPage
 	protected static const float NARROWEST = 0.4;
 	protected static const float LENS_SPEED = 1.2;
 
-	//! Pictures per second
+	//! Pictures per second, and those on a console
 	protected static const int MAX_RATE = 30;
+	protected static const int CONSOLE_RATE = 15;
 
 	//! Seconds for one flash of the gate while something hides the target
 	protected static const float FLASH = 0.6;
@@ -419,7 +420,10 @@ class RIS_CameraPage : RIS_ScreenPage
 		FrameSlot.SetAnchorMax(m_wView, 1 - LEFT_EDGE, 1 - edge - TOP_EDGE);
 		FrameSlot.SetOffsets(m_wView, 0, 0, 0, 0);
 		m_wView.SetWorld(GetGame().GetWorld(), RIS_NoseCamera.NUMBER);
-		m_wView.SetMaxFPS(MAX_RATE);
+		if (RIS_Settings.IsConsole())
+			m_wView.SetMaxFPS(CONSOLE_RATE);
+		else
+			m_wView.SetMaxFPS(MAX_RATE);
 	}
 
 	//------------------------------------------------------------------------------------------------

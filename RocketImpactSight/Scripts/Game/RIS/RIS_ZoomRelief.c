@@ -91,8 +91,9 @@ class RIS_ZoomRelief
 	//! \param[in] view degrees from the lower to the upper edge of the picture
 	static void Tell(float view)
 	{
+		// The game sets the number of pixels of a console itself
 		RIS_Settings.Load();
-		if (!RIS_Settings.s_bFewerPixels)
+		if (!RIS_Settings.s_bFewerPixels || RIS_Settings.IsConsole())
 			return;
 
 		if (!s_Instance)

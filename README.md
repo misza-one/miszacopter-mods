@@ -4,7 +4,7 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 
 ![Ka-52 cockpit at dusk, with marked targets on the moving map](pictures/cockpit.jpg)
 
-**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.9.6 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
+**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.9.7 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
 
 ## What it does
 
@@ -30,7 +30,7 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 - In multiplayer the server has to run this mod.
 - Nothing changes in the UH-1H, Mi-8 and AH-6M. The real ones have no such computer.
 - The displays follow photos, films and manuals. Where no source exists, as for the look of the radar page, it is my own design.
-- Tested on PC only.
+- Tested on PC only. On Xbox and PlayStation the Ka-52 starts with the map in place of the nose camera, to save performance. A button on the screen brings the camera.
 
 ## Keys
 

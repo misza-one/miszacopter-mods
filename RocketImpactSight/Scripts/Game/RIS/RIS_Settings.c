@@ -36,6 +36,14 @@ class RIS_Settings
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return true on an Xbox or a PlayStation. There the mod begins with what costs little, and leaves the picture of the
+	//! game as it is.
+	static bool IsConsole()
+	{
+		return GetGame().IsPlatformGameConsole();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void Save()
 	{
 		JsonSaveContext file = new JsonSaveContext();
