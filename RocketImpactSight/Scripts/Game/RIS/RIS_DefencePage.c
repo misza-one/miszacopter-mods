@@ -34,18 +34,24 @@ class RIS_DefencePage : RIS_ScreenPage
 		AddLine({x - 0.025 * s, y + 0.07 * s, x + 0.025 * s, y + 0.07 * s}, WHITE);
 
 		bool isFlash = Math.Mod(state.m_fTime, FLASH) < FLASH * 0.5;
-		bool isIncoming;
+		bool isIncoming = state.m_Defence.IsIncoming();
 		foreach (int k, int sector : state.m_Defence.m_aSectors)
 		{
 			vector color = YELLOW;
 			if (state.m_Defence.m_aIncoming[k])
-			{
-				isIncoming = true;
 				color = RED;
-			}
 
 			if (color == YELLOW || isFlash)
 				AddSector(x, y, sector * SECTOR, color);
+		}
+
+		// A missile comes, and nobody tells from where
+		if (isIncoming && isFlash && !state.m_Defence.m_aIncoming.Contains(true))
+		{
+			for (int n = 0; n < SECTORS; n++)
+			{
+				AddSector(x, y, n * SECTOR, RED);
+			}
 		}
 
 		// Where a missile comes from, its red sign is enough

@@ -78,6 +78,9 @@ class RIS_VoiceAlarm : Managed
 	//! True while missiles are in the air, whether one of them is not told yet, and where those are that were told
 	protected bool m_bAttack;
 	protected bool m_bMissileDue;
+
+	//! True after the tone for a missile that flies elsewhere, "Атака" follows only when it comes after all
+	protected bool m_bHeldBack;
 	protected bool m_bBattery;
 	protected float m_fSounded;
 	protected ref array<int> m_aSaid = {};
@@ -164,7 +167,13 @@ class RIS_VoiceAlarm : Managed
 		if (m_fWord >= 0 && now >= m_fWord)
 		{
 			m_fWord = -1;
-			if (m_iTelling == RIS_EThreat.MISSILE)
+			if (m_iTelling == RIS_EThreat.MISSILE && !m_Defence.IsIncoming())
+			{
+				m_bHeldBack = true;
+				m_fKind = -1;
+				m_fBusy = now;
+			}
+			else if (m_iTelling == RIS_EThreat.MISSILE)
 			{
 				m_iWord = ChooseMissile();
 				Play(MISSILE_WORDS[m_iWord]);
@@ -210,6 +219,7 @@ class RIS_VoiceAlarm : Managed
 		}
 
 		m_bMissileDue = false;
+		m_bHeldBack = false;
 		m_aSaid.Clear();
 	}
 
@@ -232,6 +242,20 @@ class RIS_VoiceAlarm : Managed
 	{
 		if (m_iTelling == RIS_EThreat.MISSILE && now < m_fBusy)
 			return;
+
+		// The tone tells of every launch, the words only of a missile that comes, like the red sign on the page
+		bool isComing = m_Defence.IsIncoming();
+		if (m_bMissileDue && !isComing)
+			Begin(RIS_EThreat.MISSILE, now);
+
+		if (!isComing)
+			return;
+
+		if (m_bHeldBack)
+		{
+			m_bHeldBack = false;
+			m_bMissileDue = true;
+		}
 
 		// While what was told is still right, another direction is another missile, and that cannot wait
 		bool isUnsaid = FindUnsaid() != RIS_EVoiceWord.UNKNOWN;
@@ -356,7 +380,7 @@ class RIS_VoiceAlarm : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Missiles that come here go before others, and those straight from one side before those between two
+	//! Those straight from one side go before those between two
 	//! \return a direction from which one comes and that was not told yet, otherwise UNKNOWN
 	protected int FindUnsaid()
 	{
@@ -364,13 +388,10 @@ class RIS_VoiceAlarm : Managed
 		int most;
 		foreach (int i, int sector : m_Defence.m_aSectors)
 		{
-			if (IsSaid(sector))
+			if (!m_Defence.m_aIncoming[i] || IsSaid(sector))
 				continue;
 
 			int points = 1;
-			if (m_Defence.m_aIncoming[i])
-				points += 2;
-
 			if (sector % 2 == 0)
 				points++;
 
@@ -466,6 +487,7 @@ class RIS_VoiceAlarm : Managed
 		m_bAttack = false;
 		m_bBattery = false;
 		m_bMissileDue = false;
+		m_bHeldBack = false;
 		m_bRadarDue = false;
 		m_iRadars = 0;
 		m_aSaid.Clear();

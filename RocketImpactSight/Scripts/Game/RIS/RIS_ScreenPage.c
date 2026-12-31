@@ -208,9 +208,9 @@ class RIS_ScreenPage : RIS_LinePicture
 				color = GREY;
 
 			// The way to the page that tells of missiles and radars, on every screen
-			if (i == DEFENCE && state.m_Defence && state.m_Defence.IsAttacked())
+			if (i == DEFENCE && state.m_Defence && state.m_Defence.IsIncoming())
 				color = RED;
-			else if (i == DEFENCE && state.m_Defence && state.m_Defence.IsTracked())
+			else if (i == DEFENCE && state.m_Defence && (state.m_Defence.IsAttacked() || state.m_Defence.IsTracked()))
 				color = YELLOW;
 
 			WriteLabel(name, i, color, i == GetNumber());

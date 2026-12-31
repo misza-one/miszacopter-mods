@@ -52,6 +52,9 @@ class RIS_MissileWatch : Managed
 	protected float m_fNextLook;
 	protected ref array<ref RIS_Missile> m_aMissiles = {};
 
+	//! When one of them was in the air the last time
+	protected float m_fSeen = -1;
+
 	//! Every missile that was looked at already, also those that are not told
 	protected ref array<IEntity> m_aKnown = {};
 	protected ref array<IEntity> m_aFound = {};
@@ -205,6 +208,17 @@ class RIS_MissileWatch : Managed
 			if (!m_aMissiles[i].Update(m_Vehicle, now))
 				m_aMissiles.Remove(i);
 		}
+
+		if (!m_aMissiles.IsEmpty())
+			m_fSeen = now;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true when the missile that the alarm sounds for was found, and the crew may know whether it comes here
+	bool IsSure()
+	{
+		bool isLaunch, isComing;
+		return GetRules(isLaunch, isComing) && isComing && m_fSeen >= GetSounded(m_Warner);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -223,29 +237,34 @@ class RIS_MissileWatch : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Adds what it knows to the lists, one entry for each direction
+	//! Adds what it knows to the lists, one entry for each direction. Where a server tells of launches only, nobody knows
+	//! which of them comes here, so each one counts as coming. A battery tells of its missile itself, and only the helicopter
+	//! it flies to: like its radar the crew hears that with the own receiver, so no rule of the server for missiles is asked.
 	//! \param[inout] sectors,incoming see RIS_WcsDefence
 	void AddDirections(float now, notnull array<int> sectors, notnull array<bool> incoming)
 	{
-		bool isLaunch, isComing;
-		RIS_ThreatAlarm threats = GetThreats();
-		if (m_aMissiles.IsEmpty() && !threats || !m_Vehicle || !GetRules(isLaunch, isComing))
+		if (!m_Vehicle)
 			return;
 
-		foreach (RIS_Missile missile : m_aMissiles)
+		bool isLaunch, isComing;
+		if (!m_aMissiles.IsEmpty() && GetRules(isLaunch, isComing))
 		{
-			bool comes = isComing && missile.IsComing(now);
-			if (comes || isLaunch)
-				AddDirection(missile.m_vStart, comes, sectors, incoming);
+			foreach (RIS_Missile missile : m_aMissiles)
+			{
+				bool comes = !isComing || missile.IsComing(now) || isLaunch && !missile.IsJudged();
+				if (comes || isLaunch)
+					AddDirection(missile.m_vStart, comes, sectors, incoming);
+			}
 		}
 
+		RIS_ThreatAlarm threats = GetThreats();
 		if (!threats)
 			return;
 
 		foreach (int i, vector place : threats.GetPlaces())
 		{
 			if (threats.IsMissile(i))
-				AddDirection(place, isComing, sectors, incoming);
+				AddDirection(place, true, sectors, incoming);
 		}
 	}
 
@@ -254,13 +273,14 @@ class RIS_MissileWatch : Managed
 	//! \param[inout] sectors,names from where it comes, and what the game calls it: a file or the name of a radar
 	void AddNames(float now, notnull array<int> sectors, notnull array<string> names)
 	{
-		bool isLaunch, isComing;
-		if (!m_Vehicle || !GetRules(isLaunch, isComing))
+		if (!m_Vehicle)
 			return;
 
+		bool isLaunch, isComing;
+		bool isAllowed = GetRules(isLaunch, isComing);
 		foreach (RIS_Missile missile : m_aMissiles)
 		{
-			if (!isLaunch && !missile.IsComing(now))
+			if (!isAllowed || !isLaunch && !missile.IsComing(now))
 				continue;
 
 			string name;

@@ -5,6 +5,9 @@ class RIS_Screen : Managed
 	//! Metres the picture lies in front of the screen
 	protected static const float LIFT = 0.003;
 
+	//! Metres from which the crew sees it. The camera outside is farther away, and there the hull is in between.
+	protected static const float FARTHEST_EYE = 3;
+
 	//! Part of the cockpit
 	protected IEntity m_Part;
 	protected RIS_Screens m_Owner;
@@ -120,6 +123,25 @@ class RIS_Screen : Managed
 	void Hide()
 	{
 		m_bVisible = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] eye where the player looks from
+	//! \return true while the words above its picture, that for the defence page among them, are in the view of the player
+	bool IsInView(vector eye)
+	{
+		if (!m_bVisible || !IsFitted())
+			return false;
+
+		vector mat[4];
+		m_Part.GetWorldTransform(mat);
+		vector words = (m_vMiddle + m_vUp * (m_fHeight * 0.45)).Multiply4(mat);
+		if (vector.Distance(eye, words) > FARTHEST_EYE)
+			return false;
+
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		vector place = workspace.ProjWorldToScreenNative(words, m_Part.GetWorld());
+		return place[2] > 0 && place[0] > 0 && place[1] > 0 && place[0] < workspace.GetWidth() && place[1] < workspace.GetHeight();
 	}
 
 	//------------------------------------------------------------------------------------------------

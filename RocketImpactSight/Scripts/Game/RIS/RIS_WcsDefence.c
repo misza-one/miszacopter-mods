@@ -9,6 +9,7 @@ class RIS_WcsDefence : Managed
 	protected static const string MODES = "EWCS_Armament_MWSWarningMode";
 	protected static const string MODE = "m_eMode";
 	protected static const string SHOWN = "m_bShowWidgets";
+	protected static const string PICTURE = "m_wRoot";
 
 	//! Seconds for which flares count as fired after the last one
 	protected static const float FLARE_TIME = 1;
@@ -31,9 +32,16 @@ class RIS_WcsDefence : Managed
 	protected SCR_HelicopterControllerComponent m_Crew;
 	protected float m_fNextLook;
 
-	//! Where each missile was fired from: 0 is ahead, then clockwise in steps of 45 degrees. And whether it comes nearer.
+	//! What WCS draws on the screen of the player for the same warning
+	protected Widget m_wDisplay;
+
+	//! Where each missile was fired from: 0 is ahead, then clockwise in steps of 45 degrees. And whether it comes here, which
+	//! is also true when the server does not tell that.
 	ref array<int> m_aSectors = {};
 	ref array<bool> m_aIncoming = {};
+
+	//! True while the alarm sounds for a missile of which nothing else is known
+	protected bool m_bUnsure;
 
 	//! The same for each radar that has the helicopter, and what they are called. These the crew hears itself, so no rule of
 	//! the server for missiles is asked.
@@ -82,6 +90,15 @@ class RIS_WcsDefence : Managed
 	bool IsAttacked()
 	{
 		return m_bAlarm || m_bFlares || !m_aSectors.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The page and the voice both go by this, so that "Атака" is never heard without the red sign.
+	//! \return true while a missile comes. One of which nobody tells where it flies counts, too, because the warner of WCS does
+	//! not tell more than that on a server where nothing else was chosen.
+	bool IsIncoming()
+	{
+		return m_bUnsure || m_aIncoming.Contains(true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -150,6 +167,7 @@ class RIS_WcsDefence : Managed
 		m_aSectors.Clear();
 		m_aIncoming.Clear();
 		m_bAlarm = false;
+		m_bUnsure = false;
 		int flares = GetFlares();
 		if (flares >= 0 && flares < m_iFlares)
 			m_fFlared = now;
@@ -162,17 +180,61 @@ class RIS_WcsDefence : Managed
 
 		m_bAlarm = RIS_MissileWatch.IsSounding(m_Warner, now) || m_Crew && m_Crew.RIS_GetThreatAlarm() && m_Crew.RIS_GetThreatAlarm().IsOn();
 		AddWarnings();
-		if (m_Crew && m_Crew.RIS_GetMissileWatch())
-			m_Crew.RIS_GetMissileWatch().AddDirections(now, m_aSectors, m_aIncoming);
+		RIS_MissileWatch watch;
+		if (m_Crew)
+			watch = m_Crew.RIS_GetMissileWatch();
+
+		if (watch)
+			watch.AddDirections(now, m_aSectors, m_aIncoming);
+
+		// The alarm goes on for some seconds after a missile has passed. That one is known, and it does not come any more.
+		m_bUnsure = m_bAlarm && m_aSectors.IsEmpty() && !(watch && watch.IsSure());
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the warner of WCS shows itself
-	protected void AddWarnings()
+	//! \return what WCS knows of the missiles, null before the first one and where the server has not chosen that
+	protected Managed GetDisplay()
 	{
 		Managed display;
+		if (!m_Warner || !GetGame().GetScriptModule().Call(m_Warner, "GetWarningDisplay", false, display))
+			return null;
+
+		return display;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The ring and the word that WCS draws on the screen say the same as the defence page and the frames of the screens. The
+	//! user wants never two of them at the same time, but always one. WCS makes its picture visible again in every frame, but
+	//! leaves alone how solid it is, and goes on counting the missiles.
+	//! \param[in] isHidden true while the player sees one of the screens
+	void HideDisplay(bool isHidden)
+	{
+		if (!m_wDisplay)
+		{
+			Managed display = GetDisplay();
+			if (!display)
+				return;
+
+			int field = RIS_WcsLink.FindField(display.Type(), PICTURE);
+			if (field < 0 || !display.Type().GetVariableValue(display, field, m_wDisplay) || !m_wDisplay)
+				return;
+		}
+
+		float solid = 1;
+		if (isHidden)
+			solid = 0;
+
+		if (m_wDisplay.GetOpacity() != solid)
+			m_wDisplay.SetOpacity(solid);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What the warner of WCS knows itself
+	protected void AddWarnings()
+	{
 		ScriptModule script = GetGame().GetScriptModule();
-		if (!script.Call(m_Warner, "GetWarningDisplay", false, display) || !display)
+		Managed display = GetDisplay();
+		if (!display)
 			return;
 
 		bool isShown;
@@ -183,7 +245,11 @@ class RIS_WcsDefence : Managed
 		int mode;
 		field = RIS_WcsLink.FindField(display.Type(), MODE);
 		typename modes = MODES.ToType();
-		bool isIncomingOnly = modes && field >= 0 && display.Type().GetVariableValue(display, field, mode) && typename.EnumToString(modes, mode) == "INCOMING_ONLY";
+		string rule;
+		if (modes && field >= 0 && display.Type().GetVariableValue(display, field, mode))
+			rule = typename.EnumToString(modes, mode);
+
+		bool isIncomingOnly = rule == "INCOMING_ONLY";
 
 		for (int i = 0; i < MOST; i++)
 		{
@@ -195,6 +261,10 @@ class RIS_WcsDefence : Managed
 			script.Call(display, "IsThreatIncoming", false, isIncoming, i);
 			if (isIncomingOnly && !isIncoming)
 				continue;
+
+			// Then it judges none of them
+			if (rule == "LAUNCH_ONLY")
+				isIncoming = true;
 
 			m_aSectors.Insert(sector);
 			m_aIncoming.Insert(isIncoming);

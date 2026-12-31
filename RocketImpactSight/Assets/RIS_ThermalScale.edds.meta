@@ -9,6 +9,8 @@ MetaFileClass {
   }
   EDDSResourceClass PS4 : PC {
   }
+  EDDSResourceClass PS5 : PC {
+  }
   EDDSResourceClass HEADLESS : PC {
   }
  }

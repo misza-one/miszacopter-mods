@@ -156,6 +156,7 @@ class RIS_Screens : Managed
 		UpdateClock();
 		m_View.Update(m_aSeat, m_State);
 		m_State.m_bAtScreens = m_View.IsWanted();
+		m_State.m_Defence.HideDisplay(IsAnyInView());
 		UpdateKeys();
 		UpdateAlarm(now);
 		foreach (RIS_PagePicture picture : m_aPictures)
@@ -248,6 +249,21 @@ class RIS_Screens : Managed
 		{
 			picture.Hide();
 		}
+
+		m_State.m_Defence.HideDisplay(false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while the player sees at least one of them
+	protected bool IsAnyInView()
+	{
+		foreach (RIS_Screen screen : m_aScreens)
+		{
+			if (screen.IsInView(m_State.m_vEye))
+				return true;
+		}
+
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -398,14 +414,15 @@ class RIS_Screens : Managed
 	protected void UpdateAlarm(float now)
 	{
 		RIS_Screen screen = m_aScreens[LEFT];
-		bool isThere = screen.GetPage().GetNumber() == RIS_ScreenPage.DEFENCE;
+		RIS_ScreenPage defence = FindPage(RIS_ScreenPage.DEFENCE);
 		bool isAttacked = m_State.m_Defence.IsAttacked();
 		if (isAttacked || m_State.m_Defence.IsTracked())
 		{
-			if (!isThere && (now > m_fAlarm || isAttacked && now > m_fAttack))
+			// One of the three before the player is enough
+			if (!IsShown(defence) && (now > m_fAlarm || isAttacked && now > m_fAttack))
 			{
 				m_iBefore = screen.GetPage().GetNumber();
-				screen.SetPage(FindPage(RIS_ScreenPage.DEFENCE));
+				screen.SetPage(defence);
 			}
 
 			m_fAlarm = now + ALARM_TIME;
@@ -418,7 +435,7 @@ class RIS_Screens : Managed
 		if (m_iBefore < 0 || now < m_fAlarm)
 			return;
 
-		if (isThere)
+		if (screen.GetPage() == defence)
 			screen.SetPage(FindPage(m_iBefore));
 
 		m_iBefore = -1;
