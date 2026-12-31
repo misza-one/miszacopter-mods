@@ -7,8 +7,6 @@ class RIS_ScreenButtonsClass : RIS_SwitchClass
 //! which is half the way to the next button. Which one is meant is therefore decided here.
 class RIS_ScreenButtons : RIS_Switch
 {
-	protected static const ResourceName PREFAB = "{6469A303B934B007}Prefabs/RIS_ScreenButtons.et";
-
 	//! Buttons on each side, and numbers of the first ones: the upper and the lower row from the left, the left
 	//! and the right one from above
 	static const int COUNT = 7;
@@ -68,9 +66,10 @@ class RIS_ScreenButtons : RIS_Switch
 	//! \param[in] part screen of the cockpit
 	//! \param[in] middle,up middle of the screen and the unit vector to its upper edge, in the coordinates of the part
 	//! \param[in] frame where the buttons are
-	static RIS_ScreenButtons Create(notnull IEntity part, vector middle, vector up, notnull RIS_Screen screen, notnull RIS_ScreenFrame frame)
+	//! \param[in] right unit vector to its right edge, for a screen that is turned to the side
+	static RIS_ScreenButtons Create(notnull IEntity part, vector middle, vector up, notnull RIS_Screen screen, notnull RIS_ScreenFrame frame, vector right = vector.Right)
 	{
-		Resource prefab = Resource.Load(PREFAB);
+		Resource prefab = Resource.Load(frame.GetButtons());
 		if (!prefab || !prefab.IsValid())
 			return null;
 
@@ -80,9 +79,9 @@ class RIS_ScreenButtons : RIS_Switch
 
 		// The helicopter moves in the meantime, so the place counts from the part
 		vector place[4];
-		place[0] = vector.Right;
+		place[0] = right;
 		place[1] = up;
-		place[2] = -SCR_Math3D.Cross(up, vector.Right);
+		place[2] = -SCR_Math3D.Cross(up, right);
 		place[3] = middle;
 		part.AddChild(buttons, -1);
 		buttons.SetLocalTransform(place);

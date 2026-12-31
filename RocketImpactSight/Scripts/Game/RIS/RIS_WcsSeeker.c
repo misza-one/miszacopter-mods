@@ -75,6 +75,7 @@ class RIS_WcsSeeker
 		seeker.m_bRuns = false;
 		seeker.m_bSees = false;
 		seeker.m_bLocked = false;
+		seeker.m_bWaits = false;
 		script.Call(m_Station, "GetAimDirection", false, seeker.m_vAxis);
 
 		Managed session;
@@ -106,6 +107,7 @@ class RIS_WcsSeeker
 		}
 		else if (state == typename.StringToEnum(STATES.ToType(), "DETECTED"))
 		{
+			seeker.m_bWaits = true;
 			seeker.m_bSees = GetPlace(script, CANDIDATE, seeker.m_vTarget);
 		}
 

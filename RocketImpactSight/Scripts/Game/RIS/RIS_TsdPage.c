@@ -36,15 +36,15 @@ class RIS_TsdPage : RIS_Ah64Page
 	protected static const float NUMBER_WIDE = 0.066;
 	protected static const float NUMBER_HIGH = 0.034;
 
-	//! Knots below which there is no time to the target
-	protected static const float SLOW = 5;
-
 	//! Seconds over which the use of fuel is measured
 	protected static const float FUEL_TIME = 15;
-	protected static const float KNOTS = 1.944;
 
-	//! From 0 for the most ground to 1 for the least
+	//! From 0 for the most ground to 1 for the least: what the player has chosen as the pilot, and as the gunner, who begins with less
 	protected static float s_fZoom;
+	protected static float s_fGunnerZoom = 0.5;
+
+	//! True while the player sits on the gunner's seat
+	protected bool m_bIsGunner;
 
 	//! Null when the helicopter was not recognised
 	protected RIS_Radar m_Radar;
@@ -95,6 +95,12 @@ class RIS_TsdPage : RIS_Ah64Page
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void SetGunner(bool isGunner)
+	{
+		m_bIsGunner = isGunner;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override int GetNumber()
 	{
 		return NAVIGATION;
@@ -133,6 +139,9 @@ class RIS_TsdPage : RIS_Ah64Page
 	//------------------------------------------------------------------------------------------------
 	override float GetTurned()
 	{
+		if (m_bIsGunner)
+			return s_fGunnerZoom;
+
 		return s_fZoom;
 	}
 
@@ -145,13 +154,16 @@ class RIS_TsdPage : RIS_Ah64Page
 	//------------------------------------------------------------------------------------------------
 	override void ZoomTo(float part)
 	{
-		s_fZoom = Math.Clamp(part, 0, 1);
+		if (m_bIsGunner)
+			s_fGunnerZoom = Math.Clamp(part, 0, 1);
+		else
+			s_fZoom = Math.Clamp(part, 0, 1);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override bool Zoom(float part)
 	{
-		ZoomTo(s_fZoom + part);
+		ZoomTo(GetTurned() + part);
 		return true;
 	}
 
@@ -164,9 +176,9 @@ class RIS_TsdPage : RIS_Ah64Page
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static int GetScale()
+	protected int GetScale()
 	{
-		return Math.Round(s_fZoom * (GetScales().Count() - 1));
+		return Math.Round(GetTurned() * (GetScales().Count() - 1));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -303,6 +315,13 @@ class RIS_TsdPage : RIS_Ah64Page
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The names of what lies on the map are above the lines
+	override protected void Darken()
+	{
+		ClearPoints();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void ClearPoints()
 	{
 		Box(0, 0, 1000, 1000, vector.Zero, true);
@@ -329,7 +348,7 @@ class RIS_TsdPage : RIS_Ah64Page
 		m_Names.Begin(NAME * m_fPixels, NAMES_LIGHT * m_fLight);
 		array<vector> taken = {};
 		taken.Copy(GetFree());
-		DrawTargets(taken);
+		DrawTargets(state, taken);
 		array<ref RIS_MapPoint> points = m_Points.Get(state.m_Vehicle, state.m_fTime);
 		foreach (RIS_MapPoint point : points)
 		{
@@ -369,7 +388,7 @@ class RIS_TsdPage : RIS_Ah64Page
 
 	//------------------------------------------------------------------------------------------------
 	//! \param[inout] taken places the names leave free, see FREE
-	protected void DrawTargets(notnull array<vector> taken)
+	protected void DrawTargets(notnull RIS_ScreenState state, notnull array<vector> taken)
 	{
 		if (!m_Radar)
 			return;
@@ -400,6 +419,19 @@ class RIS_TsdPage : RIS_Ah64Page
 		// The target of the player lies above the others
 		if (target)
 			DrawTarget(position, target.m_Id, m_Radar.GetMark(target.m_Id), target.m_Entity, taken, true);
+
+		vector others;
+		RIS_RadarContact other;
+		if (m_Radar.GetOtherAim(others, other) && FindOnPage(others, x, y))
+		{
+			if (!other)
+				DrawPlace(x * 1000, y * 1000);
+
+			if (!m_Radar.IsOtherHidden() || Math.Mod(state.m_fTime, FLASH) < FLASH * 0.5)
+				DrawOther(state, x * 1000, y * 1000, other && other == target);
+
+			taken.Insert(Vector(x, y, 0.06));
+		}
 
 		if (!m_Radar.GetAim(position))
 			return;
@@ -533,36 +565,13 @@ class RIS_TsdPage : RIS_Ah64Page
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Name of the target, how far it is, the own speed over the ground in knots, and the time to it. Below the map the way there.
+	//! What the target is and how far, and below the map the way there
 	protected void DrawAim(notnull RIS_ScreenState state)
 	{
-		vector position;
-		if (!m_Radar || !m_Radar.GetAim(position))
+		vector way;
+		if (!DrawWay(state, 148, 768, way))
 			return;
 
-		string name = m_Radar.GetSourceWord();
-		RIS_RadarContact target = m_Radar.GetTarget(position);
-		if (target && m_Radar.GetMark(target.m_Id) != RIS_EMark.NONE)
-			name = "T" + m_Radar.GetMarkNumber(target.m_Id).ToString(2);
-
-		m_Radar.GetAim(position);
-		vector way = position - state.m_Vehicle.GetOrigin();
-		way[1] = 0;
-		float distance = way.Length();
-		float knots = Math.AbsFloat(state.m_Flight.m_fGroundSpeed) / 3.6 * KNOTS;
-		Window(148, 768, 384, 856, BRIGHT);
-		Text(name, 162, 792, MIDDLE, BRIGHT, -1);
-		Text(GetTenths(distance) + "KM", 370, 792, MIDDLE, BRIGHT, 1);
-		Text(Math.Round(knots).ToString(), 190, 832, MIDDLE, BRIGHT, -1);
-		string time = "-:--";
-		if (knots > SLOW)
-		{
-			int seconds = Math.Round(distance / knots * KNOTS);
-			if (seconds < 6000)
-				time = (seconds / 60).ToString() + ":" + (seconds % 60).ToString(2);
-		}
-
-		Text(time, 370, 832, MIDDLE, BRIGHT, 1);
 		Number(GetThree(Math.Atan2(way[0], way[2]) * Math.RAD2DEG), 500, UNDER, 92, 27);
 	}
 

@@ -24,6 +24,10 @@ class RIS_GunnerCamera
 	//! True when this has told it what to follow, and not the gunner with the key of WCS
 	protected bool m_bIsTold;
 
+	//! Milliseconds between two requests to let go what it follows, while the player moves it
+	protected static const int RELEASE_STEP = 250;
+	protected int m_iNextRelease;
+
 	//------------------------------------------------------------------------------------------------
 	//! \param[in] turret entity of the gunner's seat
 	//! \return null when WCS cannot turn this turret
@@ -136,6 +140,15 @@ class RIS_GunnerCamera
 		// The gun points beside the line of sight, the picture does not
 		RIS_SightLine.TakeOut(eye, m_Turret, RIS_SightLine.GetCorrection(m_Turret));
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true when it is destroyed and shows nothing any more
+	bool IsBlank()
+	{
+		// Not a yes or no, but what WCS shows then instead of the picture
+		Class blank;
+		return m_Damage && GetGame().GetScriptModule().Call(m_Damage, "GetSightBlank", false, blank) && blank;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -255,6 +268,44 @@ class RIS_GunnerCamera
 	{
 		vector done;
 		return m_Stabilizer && GetGame().GetScriptModule().Call(m_Stabilizer, "ApplySightCorrectionChange", false, done, step);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Moves the line of sight like the hand of the gunner. What it has followed it lets go before, and stays on the new place.
+	//! \param[in] step degrees to the right and up
+	void Push(vector step)
+	{
+		TurretComponent turret;
+		if (m_Turret)
+			turret = m_Turret.GetTurretComponent();
+
+		if (!turret)
+			return;
+
+		// In a net the server only answers some frames later
+		int now = System.GetTickCount();
+		if (now >= m_iNextRelease)
+		{
+			m_iNextRelease = now + RELEASE_STEP;
+			Release();
+		}
+
+		vector before = turret.GetAimingRotation();
+		vector across, high;
+		turret.GetAimingLimits(across, high);
+		vector after = before + GetFree(step);
+		if (across[1] > across[0])
+			after[0] = Math.Clamp(Math.MapAngle(after[0]), across[0], across[1]);
+
+		if (high[1] > high[0])
+			after[1] = Math.Clamp(Math.MapAngle(after[1]), high[0], high[1]);
+
+		vector wanted = turret.GetAimingRotationWanted();
+		turret.SetAimingRotation(after * Math.DEG2RAD);
+		after = turret.GetAimingRotation();
+		wanted[0] = wanted[0] + Math.MapAngle(after[0] - before[0]);
+		wanted[1] = wanted[1] + Math.MapAngle(after[1] - before[1]);
+		turret.SetAimingRotationWanted(wanted * Math.DEG2RAD);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -15,8 +15,11 @@ class RIS_ScreenState : Managed
 	string m_sWeapon;
 	string m_sFireMode;
 
-	//! All that the sight knows of it, null for a gunner and while there is no sight
+	//! All that is known of it, null for the gunner of a Ka-52 and while there is no sight
 	RIS_SightState m_Selected;
+
+	//! True on the seat of a gunner who has screens of their own, as in the AH-64D
+	bool m_bIsGunner;
 
 	//! Time of day
 	string m_sClock;

@@ -18,6 +18,12 @@ class RIS_FlightData
 	float m_fGroundSpeed;
 	float m_fAirSpeed;
 
+	//! The same through the air to any side, without climb and descent
+	float m_fLevelSpeed;
+
+	//! Degrees from the nose to where it moves through the air, positive to the right. Means nothing while it is slow.
+	float m_fSlip;
+
 	//! Metres above the ground, and above the sea
 	float m_fHeight;
 	float m_fAltitude;
@@ -78,7 +84,11 @@ class RIS_FlightData
 		if (m_fAhead < 0)
 			m_fGroundSpeed = -m_fGroundSpeed;
 
-		m_fAirSpeed = vector.Dot(velocity - RIS_RocketSimulator.GetWind(), nose) * KMH;
+		vector air = velocity - RIS_RocketSimulator.GetWind();
+		m_fAirSpeed = vector.Dot(air, nose) * KMH;
+		air[1] = 0;
+		m_fLevelSpeed = air.Length() * KMH;
+		m_fSlip = Math.Atan2(vector.Dot(air, side), vector.Dot(air, flat)) * Math.RAD2DEG;
 
 		float passed = now - m_fTime;
 		m_fTime = now;

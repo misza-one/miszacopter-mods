@@ -141,13 +141,20 @@ class RIS_NoseCamera : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return effect that shows how warm everything is
+	protected ResourceName GetHeat()
+	{
+		return HEAT;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void SetHeat(bool isHeat)
 	{
 		m_bHeat = isHeat;
 		if (isHeat)
 		{
 			m_World.SetCameraPostProcessEffect(NUMBER, TELEVISION_PRIORITY, PostProcessEffectType.HDR, string.Empty);
-			m_World.SetCameraPostProcessEffect(NUMBER, HEAT_PRIORITY, PostProcessEffectType.ThermalImaging, HEAT);
+			m_World.SetCameraPostProcessEffect(NUMBER, HEAT_PRIORITY, PostProcessEffectType.ThermalImaging, GetHeat());
 		}
 		else
 		{
@@ -178,6 +185,12 @@ class RIS_NoseCamera : Managed
 
 		float elevation = Math.Asin(local[1] / distance) * Math.RAD2DEG;
 		return Math.AbsFloat(Math.Atan2(local[0], local[2])) * Math.RAD2DEG <= SIDE && elevation >= LOWEST && elevation <= HIGHEST;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool CanTurnTo(notnull IEntity vehicle, vector position)
+	{
+		return IsInReach(vehicle, position);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -257,7 +270,7 @@ class RIS_NoseCamera : Managed
 				continue;
 
 			float away = x * x + y * y;
-			if (away >= least || !IsInReach(own, middle) || !m_Obstacles.CanWatch(GetWindow(own), vehicle))
+			if (away >= least || !CanTurnTo(own, middle) || !m_Obstacles.CanWatch(m_mStand[3], vehicle))
 				continue;
 
 			least = away;

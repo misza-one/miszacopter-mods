@@ -30,6 +30,9 @@ class RIS_WpnPage : RIS_Ah64Page
 	protected ref RIS_Stores m_Stores;
 	protected ref RIS_WcsLink m_Weapons = new RIS_WcsLink();
 	protected ref RIS_SightState m_Selection = new RIS_SightState();
+
+	//! What the player on this seat has selected: that of the pilot above, or that of the gunner
+	protected RIS_SightState m_Shown;
 	protected float m_fNext;
 
 	//------------------------------------------------------------------------------------------------
@@ -144,6 +147,24 @@ class RIS_WpnPage : RIS_Ah64Page
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \param[out] rounds how many are left
+	//! \return what is selected as the pages call it, the gun as well, empty when that is nothing
+	static string GetWeaponWord(notnull RIS_SightState selected, out int rounds)
+	{
+		if (!selected.m_sProjectile.IsEmpty())
+		{
+			rounds = Math.Max(selected.m_iRounds, 0);
+			return GetKindWord(selected.m_sProjectile);
+		}
+
+		if (!selected.m_Weapon || selected.m_Weapon.m_sPrefab.IsEmpty())
+			return string.Empty;
+
+		rounds = Math.Max(selected.m_Weapon.m_iRounds, 0);
+		return "GUN";
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static string GetShort(ResourceName prefab)
 	{
 		int part = FindPart(prefab);
@@ -168,6 +189,10 @@ class RIS_WpnPage : RIS_Ah64Page
 	override protected void Draw(notnull RIS_ScreenState state)
 	{
 		Box(0, 0, 1000, 1000, vector.Zero, true);
+		m_Shown = m_Selection;
+		if (state.m_bIsGunner && state.m_Selected)
+			m_Shown = state.m_Selected;
+
 		DrawWords(state);
 		DrawBody(state);
 		DrawStation(RIS_Stores.OUTER_LEFT, X - OUTER);
@@ -187,30 +212,44 @@ class RIS_WpnPage : RIS_Ah64Page
 		Leads("CODE", 551, UPPER, DIM);
 		Leads("COORD", 660, UPPER, DIM);
 		Leads("UTIL", 768, UPPER, DIM);
-		DrawPair("SIGHT", "HMD", 251, 100, 391, 198, BRIGHT, 26);
-		DrawPair("ACQ", "TADS", 614, 100, 752, 198, BRIGHT, 26);
+		if (state.m_bIsGunner)
+		{
+			DrawPair("SIGHT", "TADS", 251, 100, 391, 198, BRIGHT, 26);
+			DrawPair("ACQ", "FXD", 614, 100, 752, 198, BRIGHT, 26);
+		}
+		else
+		{
+			DrawPair("SIGHT", "HMD", 251, 100, 391, 198, BRIGHT, 26);
+			DrawPair("ACQ", "TADS", 614, 100, 752, 198, BRIGHT, 26);
+		}
+
 		DrawPair("LST", "A", 253, 226, 363, 308, DIM, 22);
 		DrawPair("LRFD", "A", 642, 226, 750, 308, DIM, 22);
-		bool isArmed = !m_Selection.m_sProjectile.IsEmpty() && m_Selection.m_iRounds > 0;
+		int rounds;
+		string weapon = GetWeaponWord(m_Shown, rounds);
+		bool isGun = m_Shown.m_sProjectile.IsEmpty();
+		bool isArmed = !weapon.IsEmpty() && rounds > 0;
 		if (isArmed)
 			DrawArmed();
 		else
 			DrawSafe();
 
 		string quantity = "-";
-		if (isArmed && m_Selection.m_iShots > 0)
-			quantity = m_Selection.m_iShots.ToString();
+		if (isGun)
+			quantity = "-";
+		else if (isArmed && m_Shown.m_iShots > 0)
+			quantity = m_Shown.m_iShots.ToString();
 		else if (isArmed)
 			quantity = "1";
 
-		if (isArmed && m_Selection.m_eFireMode == RIS_EFireMode.ALL)
+		if (isArmed && !isGun && m_Shown.m_eFireMode == RIS_EFireMode.ALL)
 			quantity = "ALL";
 
 		Choice("QTY", quantity, 972, 220, BRIGHT, 1);
 
 		// What the player has chosen, dim while it holds nothing back: with missiles, and without the helmet
 		vector lit = DIM;
-		if (state.m_Selected && state.m_Selected.m_bHasLock)
+		if (state.m_Selected && (state.m_Selected.m_bHasLock || state.m_bIsGunner && isGun))
 			lit = BRIGHT;
 
 		string lock = "OFF";
@@ -223,10 +262,10 @@ class RIS_WpnPage : RIS_Ah64Page
 		Choice("ACQ", "TADS", 972, 743, DIM, 1);
 		Boxed("WPN", 184, UNDER - 2, BRIGHT);
 		Cursor();
-		if (m_Selection.m_sProjectile.IsEmpty())
+		if (weapon.IsEmpty())
 			return;
 
-		Boxed(GetKindWords()[GetKind(m_Selection.m_sProjectile)], 684, UNDER - 2, BRIGHT);
+		Boxed(weapon, 684, UNDER - 2, BRIGHT);
 		Box(650, UNDER + 20, 718, UNDER + 30, BRIGHT, true);
 		Text("MANRNG", 802, UNDER - 34, 22, BRIGHT);
 		Boxed("A", 809, UNDER + 2, BRIGHT);
@@ -283,8 +322,13 @@ class RIS_WpnPage : RIS_Ah64Page
 			Stroke({497, 258, 497, 318}, BRIGHT);
 			Stroke({509, 258, 509, 318}, BRIGHT);
 			Box(481, 318, 526, 382, BRIGHT);
-			Box(439, 382, 567, 442, BRIGHT);
-			Text(m_Stores.m_iShells.ToString(), X, 412, 34, BRIGHT);
+			bool isGun = m_Shown.m_sProjectile.IsEmpty() && m_Shown.m_Weapon && m_Stores.m_iShells > 0;
+			vector ink = BRIGHT;
+			if (isGun)
+				ink = BLACK_INK;
+
+			Box(439, 382, 567, 442, BRIGHT, isGun);
+			Text(m_Stores.m_iShells.ToString(), X, 412, 34, ink);
 		}
 
 		int flares = state.m_Defence.GetFlares();
@@ -310,7 +354,7 @@ class RIS_WpnPage : RIS_Ah64Page
 		if (station.m_iMost == 0)
 			return;
 
-		bool isSelected = station.m_sPrefab == m_Selection.m_sProjectile;
+		bool isSelected = station.m_sPrefab == m_Shown.m_sProjectile;
 		if (GetKind(station.m_sPrefab) == 0)
 		{
 			DrawPod(station, x, isSelected);
@@ -346,7 +390,7 @@ class RIS_WpnPage : RIS_Ah64Page
 		if (station.m_iMost == 0)
 			return;
 
-		DrawMissile(x, 446, GetShort(station.m_sPrefab), station.m_iCount > 0, station.m_sPrefab == m_Selection.m_sProjectile);
+		DrawMissile(x, 446, GetShort(station.m_sPrefab), station.m_iCount > 0, station.m_sPrefab == m_Shown.m_sProjectile);
 		vector color = BRIGHT;
 		if (station.m_iCount == 0)
 			color = DIM;

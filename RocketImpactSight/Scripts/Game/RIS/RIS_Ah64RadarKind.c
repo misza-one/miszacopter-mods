@@ -70,10 +70,9 @@ class RIS_Ah64RadarKind : RIS_RadarKind
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Not before the gunner has pages of their own, until then their camera goes on telling the pilot by itself what it has locked
-	override bool HasGunner()
+	override RIS_GunnerSight CreateGunnerSight()
 	{
-		return false;
+		return new RIS_TadsSight();
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -1,0 +1,12 @@
+RIS_ScreenButtons : "{6469A303B934B007}Prefabs/RIS_ScreenButtons.et" {
+ ID "6469A303B934E000"
+ components {
+  ActionsManagerComponent "{6469A303B934E001}" {
+   ActionContexts {
+    UserActionContext "{6469A303B934E002}" {
+     Radius 0.25
+    }
+   }
+  }
+ }
+}

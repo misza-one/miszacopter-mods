@@ -16,6 +16,14 @@ class RIS_TurnedMap : Managed
 	protected static const int LIT = 3;
 	protected static const int COPIED = 2;
 
+	//! A map that is turned is so much larger than the page that one picture is good for longer. That matters, because with every one
+	//! the game writes a line into its log for each shape of its map that it cannot fill, 21 on Everon. Seconds for a metre of ground
+	//! on the page, the least and the most of them, and seconds after the beginning until then.
+	protected static const float LONGER = 0.0005;
+	protected static const float LEAST_LONGER = 1;
+	protected static const float MOST_LONGER = 4;
+	protected static const float SETTLED = 4;
+
 	//! At the beginning, and after the player has looked at their own map, the first pictures have nothing in them or another part
 	//! of the world. For so many seconds one follows the other without a pause.
 	protected static const float FRESH_TIME = 1;
@@ -179,6 +187,8 @@ class RIS_TurnedMap : Managed
 		m_fNext = now + INTERVAL;
 		if (now < m_fFreshUntil)
 			m_fNext = now;
+		else if (!m_bLikePage && now > m_fFreshUntil + SETTLED)
+			m_fNext = now + Math.Clamp(ground * LONGER, LEAST_LONGER, MOST_LONGER);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -204,7 +214,7 @@ class RIS_TurnedMap : Managed
 		}
 
 		// While another one is drawn nothing begins, otherwise none would get finished as long as the player turns the wheel
-		bool isDue = now >= m_fNext || m_fNext > now + INTERVAL * 2 || ground != m_fGround || hasNames != m_bNames;
+		bool isDue = now >= m_fNext || m_fNext > now + MOST_LONGER * 2 || ground != m_fGround || hasNames != m_bNames;
 		if (isDue && m_iLit < 0 && m_iFinished < 0)
 			MakePicture(mapEntity, place, ground, now, hasNames);
 

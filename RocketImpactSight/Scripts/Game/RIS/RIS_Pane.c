@@ -33,7 +33,8 @@ class RIS_Pane
 	//! \param[in] up unit vector to the upper edge of the pane
 	//! \param[in] size metres from edge to edge
 	//! \param[in] material how the picture shines, it calls the picture $rendertarget
-	void RIS_Pane(notnull IEntity part, vector middle, vector up, float size, ResourceName material)
+	//! \param[in] right unit vector to the right edge, for a pane that is turned to the side
+	void RIS_Pane(notnull IEntity part, vector middle, vector up, float size, ResourceName material, vector right = vector.Right)
 	{
 		m_fSize = size;
 		m_sMaterial = material;
@@ -41,7 +42,7 @@ class RIS_Pane
 		if (!workspace)
 			return;
 
-		m_Square = PutSquare(part, middle, up);
+		m_Square = PutSquare(part, middle, up, right, size);
 		if (!m_Square)
 			return;
 
@@ -75,19 +76,23 @@ class RIS_Pane
 
 	//------------------------------------------------------------------------------------------------
 	//! Show the same picture in another place, too
-	//! \param[in] part,middle,up as for the first one
-	void Repeat(notnull IEntity part, vector middle, vector up)
+	//! \param[in] part,middle,up,right as for the first one
+	//! \param[in] size metres from edge to edge there, 0 for the same as in the first place
+	void Repeat(notnull IEntity part, vector middle, vector up, vector right = vector.Right, float size = 0)
 	{
 		if (!m_wTexture)
 			return;
 
-		IEntity square = PutSquare(part, middle, up);
+		if (size <= 0)
+			size = m_fSize;
+
+		IEntity square = PutSquare(part, middle, up, right, size);
 		if (square)
 			m_wTexture.SetRenderTarget(square);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected IEntity PutSquare(notnull IEntity part, vector middle, vector up)
+	protected IEntity PutSquare(notnull IEntity part, vector middle, vector up, vector right, float size)
 	{
 		Resource mesh = Resource.Load(SQUARE);
 		if (!mesh || !mesh.IsValid())
@@ -95,19 +100,19 @@ class RIS_Pane
 
 		vector place[4];
 		part.GetWorldTransform(place);
-		vector backward = SCR_Math3D.Cross(up, vector.Right);
+		vector backward = SCR_Math3D.Cross(up, right);
 		EntitySpawnParams spawn = new EntitySpawnParams();
 		spawn.TransformMode = ETransformMode.WORLD;
-		spawn.Transform[0] = place[0];
+		spawn.Transform[0] = right.Multiply3(place);
 		spawn.Transform[1] = backward.Multiply3(place);
 		spawn.Transform[2] = up.Multiply3(place);
-		spawn.Transform[3] = (middle - backward * (SQUARE_LIFT * m_fSize)).Multiply4(place);
+		spawn.Transform[3] = (middle - backward * (SQUARE_LIFT * size)).Multiply4(place);
 		IEntity square = GetGame().SpawnEntity(GenericEntity, part.GetWorld(), spawn);
 		if (!square)
 			return null;
 
 		square.SetObject(mesh.GetResource().ToVObject(), string.Format("$remap '%1' '%2';", SQUARE_MATERIAL, m_sMaterial));
-		square.SetScale(m_fSize);
+		square.SetScale(size);
 		part.AddChild(square, -1, EAddChildFlags.AUTO_TRANSFORM | EAddChildFlags.RECALC_LOCAL_TRANSFORM);
 		m_aSquares.Insert(square);
 		return square;

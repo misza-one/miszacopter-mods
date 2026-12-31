@@ -111,6 +111,17 @@ class RIS_GunnerSight : RIS_LinePicture
 		if (radar)
 			AddContacts(radar, now);
 
+		AddLock(layer, lock);
+		foreach (CanvasWidgetCommand line : m_aCommands)
+			m_aShadows.Insert(line);
+
+		m_wCanvas.SetDrawCommands(m_aShadows);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Under the middle: whether the weapon hits, and what the fire lock does
+	protected void AddLock(notnull RIS_GunLayer layer, notnull RIS_GunnerLock lock)
+	{
 		string waiting = "ABT";
 		if (m_bIsKa52)
 		{
@@ -122,11 +133,6 @@ class RIS_GunnerSight : RIS_LinePicture
 		string word = lock.GetWord("ABT", "PyqH", waiting, "PyqH");
 		if (!word.IsEmpty())
 			Write(word, m_fMiddleX, m_fMiddleY + WORD_PLACE * m_fPixels, FIRE, FOUND, 0);
-
-		foreach (CanvasWidgetCommand line : m_aCommands)
-			m_aShadows.Insert(line);
-
-		m_wCanvas.SetDrawCommands(m_aShadows);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -147,11 +153,7 @@ class RIS_GunnerSight : RIS_LinePicture
 			return true;
 
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
-		Widget aperture = workspace.FindAnyWidget(KA52_APERTURE);
-		m_bIsKa52 = aperture != null;
-		if (!aperture)
-			aperture = workspace.FindAnyWidget(MI24_APERTURE);
-
+		Widget aperture = FindAperture(workspace);
 		if (!aperture)
 			return false;
 
@@ -160,10 +162,74 @@ class RIS_GunnerSight : RIS_LinePicture
 		if (!m_wCanvas)
 			return false;
 
-		FrameSlot.SetAnchorMin(m_wCanvas, LEFT, TOP);
-		FrameSlot.SetAnchorMax(m_wCanvas, RIGHT, BOTTOM);
+		PlaceCanvas();
 		FrameSlot.SetOffsets(m_wCanvas, 0, 0, 0, 0);
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the widget of WCS around the picture of the camera, null while there is none
+	protected Widget FindAperture(notnull WorkspaceWidget workspace)
+	{
+		Widget aperture = workspace.FindAnyWidget(KA52_APERTURE);
+		m_bIsKa52 = aperture != null;
+		if (!aperture)
+			aperture = workspace.FindAnyWidget(MI24_APERTURE);
+
+		return aperture;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Has to leave the instruments of WCS free
+	protected void PlaceCanvas()
+	{
+		FrameSlot.SetAnchorMin(m_wCanvas, LEFT, TOP);
+		FrameSlot.SetAnchorMax(m_wCanvas, RIGHT, BOTTOM);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[out] left,top pixels to the left end and to the lower edge of the first line of words
+	protected void GetLines(out float left, out float top)
+	{
+		left = EDGE * m_fPixels;
+		top = left + NAME * m_fPixels;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the word for what the target was chosen with, and while there is none that for the radar
+	protected string GetSourceName(notnull RIS_Radar radar)
+	{
+		if (radar.HasTarget())
+			return radar.GetSource();
+
+		return "PlC";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the word for the other one of the crew
+	protected string GetOtherName(notnull RIS_Radar radar)
+	{
+		return radar.GetOtherName();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return how old the remembered place is that is the target, otherwise empty
+	protected string GetTargetAge(notnull RIS_Radar radar)
+	{
+		return radar.GetAimAge();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string GetMarkName(RIS_EMark mark)
+	{
+		return GetMarkWord(mark);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return width of a word in pixels
+	protected float GetWidth(string word, float height)
+	{
+		return RIS_Strokes.GetWidth(word, height);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -188,8 +254,8 @@ class RIS_GunnerSight : RIS_LinePicture
 				AddFrame(radar, contact.m_Entity, RIS_Radar.GetMiddle(contact.m_Entity), GetMarkColor(radar.GetMark(contact.m_Id), FOUND), true);
 		}
 
-		float left = EDGE * m_fPixels;
-		float top = left + NAME * m_fPixels;
+		float left, top;
+		GetLines(left, top);
 		float step = NAME * 1.6 * m_fPixels;
 
 		// What the crew takes the own target for has a line of its own, beside it are the instruments
@@ -197,7 +263,7 @@ class RIS_GunnerSight : RIS_LinePicture
 		RIS_EMark ownMark = radar.GetOwnMark();
 		if (ownMark != RIS_EMark.NONE)
 		{
-			Write(GetMarkWord(ownMark), left, below, NAME, GetMarkColor(ownMark, CHOSEN), -1);
+			Write(GetMarkName(ownMark), left, below, NAME, GetMarkColor(ownMark, CHOSEN), -1);
 			below += step;
 		}
 
@@ -207,19 +273,17 @@ class RIS_GunnerSight : RIS_LinePicture
 			if (other)
 				otherMark = radar.GetMark(other.m_Id);
 
-			AddDistance(radar, radar.GetOtherName() + " ", others, left, below, FOUND, otherMark);
+			AddDistance(radar, GetOtherName(radar) + " ", others, left, below, FOUND, otherMark);
 		}
 
 		if (!radar.IsOn() && !radar.HasTarget())
 			return;
 
-		string name = "PlC ";
-		if (radar.HasTarget())
-			name = radar.GetSource() + " ";
+		string name = GetSourceName(radar) + " ";
 
 		// The gunner may look elsewhere, then only this tells that there is a target
 		if (radar.GetAim(position))
-			AddDistance(radar, name, position, left, top, WRITING, RIS_EMark.NONE, radar.GetAimAge());
+			AddDistance(radar, name, position, left, top, WRITING, RIS_EMark.NONE, GetTargetAge(radar));
 		else
 			Write(name, left, top, NAME, WRITING, -1);
 	}
@@ -233,13 +297,13 @@ class RIS_GunnerSight : RIS_LinePicture
 		radar.GetBearing(position, distance);
 		Write(name, x, y, NAME, color, -1);
 		string number = GetKilometres(distance) + "  ";
-		x += RIS_Strokes.GetWidth(name, NAME * m_fPixels);
+		x += GetWidth(name, NAME * m_fPixels);
 		Write(number, x, y, NAME, CHOSEN, -1);
-		x += RIS_Strokes.GetWidth(number, NAME * m_fPixels);
+		x += GetWidth(number, NAME * m_fPixels);
 		if (!age.IsEmpty())
 			Write(age, x, y, NAME, FOUND, -1);
 
-		string word = GetMarkWord(mark);
+		string word = GetMarkName(mark);
 		if (!word.IsEmpty())
 			Write(word, x, y, NAME, GetMarkColor(mark, CHOSEN), -1);
 	}
@@ -263,7 +327,7 @@ class RIS_GunnerSight : RIS_LinePicture
 		float y = m_fMiddleY + down / Math.Max(ahead, 1) * m_fZoom;
 		if (ahead <= 1 || !FindFrame(entity, ahead, x, y, half))
 		{
-			AddArrow(radar.GetOtherName(), across, down);
+			AddArrow(GetOtherName(radar), across, down);
 			return;
 		}
 
@@ -279,7 +343,7 @@ class RIS_GunnerSight : RIS_LinePicture
 
 		m_aPlaces.Insert(x);
 		m_aPlaces.Insert(y);
-		Write(radar.GetOtherName(), x, y - half - GAP * m_fPixels, OTHER_LETTER, FOUND, 0);
+		Write(GetOtherName(radar), x, y - half - GAP * m_fPixels, OTHER_LETTER, FOUND, 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -302,7 +366,7 @@ class RIS_GunnerSight : RIS_LinePicture
 		AddLine({x + across * size, y + down * size, backX - down * size, backY + across * size, backX + down * size, backY - across * size}, FOUND, true);
 
 		// The word stands on the side of the middle
-		float halfWord = RIS_Strokes.GetWidth(name, OTHER_LETTER * m_fPixels) * 0.5;
+		float halfWord = GetWidth(name, OTHER_LETTER * m_fPixels) * 0.5;
 		float inside = size * 2 + Math.AbsFloat(across) * halfWord + Math.AbsFloat(down) * OTHER_LETTER * 0.5 * m_fPixels;
 		Write(name, x - across * inside, y - down * inside + OTHER_LETTER * 0.5 * m_fPixels, OTHER_LETTER, FOUND, 0);
 	}

@@ -179,10 +179,10 @@ class RIS_CameraPage : RIS_ScreenPage
 			case CHANNEL_BUTTON:
 				if (!m_bHasHeat)
 					return string.Empty;
-				if (s_bHeat)
+				if (IsHeatChosen())
 					return "Camera: Television";
 				return "Camera: Thermal";
-			case RIS_ScreenButtons.PICTURE: return "Camera: Zoom x" + GetTenths(WIDEST / GetView(s_fZoom));
+			case RIS_ScreenButtons.PICTURE: return "Camera: Zoom x" + GetTenths(WIDEST / GetView(GetTurned()));
 			case NEARER_BUTTON: return "Camera: Zoom In";
 			case FARTHER_BUTTON: return "Camera: Zoom Out";
 			case AHEAD_BUTTON: return "Camera: Look Ahead";
@@ -268,6 +268,13 @@ class RIS_CameraPage : RIS_ScreenPage
 	bool IsLookedAt()
 	{
 		return m_bLookedAt && m_bShown;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return what a target was chosen with that is caught in this picture
+	RIS_ETargetSource GetSource()
+	{
+		return RIS_ETargetSource.CAMERA;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -363,15 +370,27 @@ class RIS_CameraPage : RIS_ScreenPage
 		if (!m_bHasHeat)
 			return false;
 
-		s_bHeat = !s_bHeat;
-		m_Camera.SetHeat(s_bHeat);
+		ChooseHeat(!IsHeatChosen());
+		m_Camera.SetHeat(IsHeatChosen());
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool IsHeatChosen()
+	{
+		return s_bHeat;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ChooseHeat(bool isHeat)
+	{
+		s_bHeat = isHeat;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected bool HasHeat()
 	{
-		return s_bHeat && m_bHasHeat;
+		return IsHeatChosen() && m_bHasHeat;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -409,7 +428,7 @@ class RIS_CameraPage : RIS_ScreenPage
 	//------------------------------------------------------------------------------------------------
 	override bool Zoom(float part)
 	{
-		ZoomTo(s_fZoom + part);
+		ZoomTo(GetTurned() + part);
 		return true;
 	}
 
@@ -436,14 +455,21 @@ class RIS_CameraPage : RIS_ScreenPage
 		if (!m_wView)
 			return;
 
-		FrameSlot.SetAnchorMin(m_wView, LEFT_EDGE, edge + TOP_EDGE);
-		FrameSlot.SetAnchorMax(m_wView, 1 - LEFT_EDGE, 1 - edge - TOP_EDGE);
+		PlaceView(edge);
 		FrameSlot.SetOffsets(m_wView, 0, 0, 0, 0);
 		m_wView.SetWorld(GetGame().GetWorld(), RIS_NoseCamera.NUMBER);
 		if (RIS_Settings.IsConsole())
 			m_wView.SetMaxFPS(CONSOLE_RATE);
 		else
 			m_wView.SetMaxFPS(MAX_RATE);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] edge part of the picture that stays free above and below the screen
+	protected void PlaceView(float edge)
+	{
+		FrameSlot.SetAnchorMin(m_wView, LEFT_EDGE, edge + TOP_EDGE);
+		FrameSlot.SetAnchorMax(m_wView, 1 - LEFT_EDGE, 1 - edge - TOP_EDGE);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -469,7 +495,7 @@ class RIS_CameraPage : RIS_ScreenPage
 		float light = state.m_fLight;
 		m_wView.SetColor(new Color(light, light, light, 1));
 		float step = LENS_SPEED * state.m_fPassed;
-		m_fZoom += Math.Clamp(s_fZoom - m_fZoom, -step, step);
+		m_fZoom += Math.Clamp(GetTurned() - m_fZoom, -step, step);
 		m_fView = GetView(m_fZoom);
 		m_Camera.Update(state, s_iWay, m_fView);
 	}

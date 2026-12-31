@@ -9,6 +9,9 @@
 //! places, too. The cameras turn there, and only with them such a place becomes a vehicle again.
 class RIS_Radar : Managed
 {
+	//! What the helmet of the AH-64D calls a target that was chosen on the map
+	static const string MAP_WORD = "TRN";
+
 	//! Keys of the crew, and the contexts they work in
 	protected static const string SWITCH_ACTION = "RIS_Radar";
 	protected static const string OFF_ACTION = "RIS_RadarOff";
@@ -461,6 +464,23 @@ class RIS_Radar : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return the same in seconds, -1 when the target of the player is not remembered
+	float GetAimSeconds()
+	{
+		if (!m_Recalled)
+			return -1;
+
+		return m_Memory.GetAge(m_Recalled);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return what draws into the picture of the gunner's camera of this helicopter
+	RIS_GunnerSight CreateGunnerSight()
+	{
+		return m_Kind.CreateGunnerSight();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! A remembered place is the target only as long as the memory has it. When the radar finds the vehicle again, that is the
 	//! target once more.
 	protected void FollowRecalled()
@@ -810,6 +830,29 @@ class RIS_Radar : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \param[out] isSeen true when the radar sees it, so that the distance is that of the radar
+	//! \return the number of the target on the map of the AH-64D, or the word for what it was chosen with
+	string GetTargetWord(out bool isSeen)
+	{
+		vector position;
+		RIS_RadarContact target = GetTarget(position);
+		isSeen = target && m_Own.m_eSource == RIS_ETargetSource.RADAR;
+
+		// A place chosen on the map, as the real one calls it
+		if (m_Own.m_eSource == RIS_ETargetSource.MAP)
+			return MAP_WORD;
+
+		if (!target || m_Own.m_eSource == RIS_ETargetSource.GUNNER)
+			return GetSourceWord();
+
+		int number = GetMarkNumber(target.m_Id);
+		if (number > 0)
+			return "T" + number.ToString(2);
+
+		return GetSourceWord();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return true when somebody sits at the gunner's camera who is no player. What such a one aims at is no target of the
 	//! crew.
 	bool HasOwnGunner()
@@ -846,6 +889,13 @@ class RIS_Radar : Managed
 	bool IsWatched(notnull RIS_RadarContact contact)
 	{
 		return contact.m_Entity && m_fTime - contact.m_fSeen < WATCH_TIME;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while the key for the next target has something of the radar or its memory to go through
+	bool KnowsAny()
+	{
+		return !m_aContacts.IsEmpty() || !m_Memory.IsEmpty();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1488,7 +1538,7 @@ class RIS_Radar : Managed
 			else if (isNext)
 				SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.CLICK_FAIL);
 			else if (m_Page.GetPlace(place))
-				TakePlace(place, RIS_ETargetSource.CAMERA);
+				TakePlace(place, m_Page.GetSource());
 			else
 				SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.CLICK_FAIL);
 		}
@@ -1549,7 +1599,7 @@ class RIS_Radar : Managed
 
 		m_Own.m_fWatched = m_fTime;
 		m_Page.Follow();
-		m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, RIS_NetworkNumber.Get(found), RIS_ETargetSource.CAMERA);
+		m_Crew.RIS_TakeRadarTarget(m_Own.m_eSeat, RIS_NetworkNumber.Get(found), m_Page.GetSource());
 		ShareTargets();
 		return true;
 	}

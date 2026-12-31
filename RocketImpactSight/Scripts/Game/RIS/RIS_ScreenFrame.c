@@ -25,6 +25,9 @@ class RIS_ScreenFrame : Managed
 	protected static const float MARK = 0.021;
 	protected static const float MARK_LIFT = 0.006;
 
+	//! The switch that the game offers for the button the player looks at
+	protected static const ResourceName BUTTONS = "{6469A303B934B007}Prefabs/RIS_ScreenButtons.et";
+
 	//! One switch for each button that the game can mark
 	protected static const ResourceName MARKS = "{6469A303B934B00D}Prefabs/RIS_ButtonMarks.et";
 
@@ -38,6 +41,12 @@ class RIS_ScreenFrame : Managed
 	float GetMarkLift()
 	{
 		return MARK_LIFT;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	ResourceName GetButtons()
+	{
+		return BUTTONS;
 	}
 
 	//------------------------------------------------------------------------------------------------

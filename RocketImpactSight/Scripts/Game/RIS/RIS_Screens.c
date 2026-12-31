@@ -105,9 +105,15 @@ class RIS_Screens : Managed
 
 		foreach (int i, IEntity part : parts)
 		{
-			m_aScreens.Insert(new RIS_Screen(part, this));
+			m_aScreens.Insert(CreateScreen(part));
 			m_aScreens[i].SetPage(FindPage(m_aNumbers[i]));
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected RIS_Screen CreateScreen(notnull IEntity part)
+	{
+		return new RIS_Screen(part, this);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -172,7 +178,7 @@ class RIS_Screens : Managed
 		UpdateClock();
 		m_View.Update(m_aSeat, m_State);
 		m_State.m_bAtScreens = m_View.IsWanted();
-		m_State.m_Defence.HideDisplay(IsAnyInView());
+		m_State.m_Defence.HideDisplay(IsWarnedInView());
 		UpdateKeys();
 		UpdateAlarm(now);
 		foreach (RIS_PagePicture picture : m_aPictures)
@@ -290,6 +296,13 @@ class RIS_Screens : Managed
 		}
 
 		m_State.m_Defence.HideDisplay(false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while one of them that the player sees tells of radars and missiles, so that WCS must not do that, too
+	protected bool IsWarnedInView()
+	{
+		return IsAnyInView();
 	}
 
 	//------------------------------------------------------------------------------------------------

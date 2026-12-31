@@ -201,7 +201,7 @@ class RIS_FcrPage : RIS_Ah64Page
 	override protected void Draw(notnull RIS_ScreenState state)
 	{
 		Box(0, 0, 1000, 1000, vector.Zero, true);
-		DrawTape(state.m_Flight.m_fHeading);
+		DrawTape(state.m_Flight.m_fHeading, TAPE, TAPE_HALF, BRIGHT);
 		Boxed("FCR", 160, UNDER - 2, BRIGHT);
 		Cursor();
 		if (!m_Radar || !m_Radar.HasAntenna())
@@ -212,37 +212,8 @@ class RIS_FcrPage : RIS_Ah64Page
 
 		DrawSector();
 		DrawWords();
-		DrawTargets();
-		DrawWindows();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! 180 degrees of the horizon, the heading in the middle
-	protected void DrawTape(float heading)
-	{
-		int first = Math.Ceil((heading - 90) / 10);
-		for (int i = first; i * 10 <= heading + 90; i++)
-		{
-			float x = X + (i * 10 - heading) / 90 * TAPE_HALF;
-			int tens = (i + 72) % 36;
-			float high = 9;
-			if (tens % 3 == 0)
-				high = 15;
-
-			Stroke({x, TAPE, x, TAPE - high}, BRIGHT, 3);
-			if (tens % 3 != 0 || Math.AbsFloat(x - X) < 46)
-				continue;
-
-			string word = tens.ToString();
-			if (tens % 9 == 0)
-				word = "NESW".Substring(tens / 9, 1);
-
-			Text(word, x, TAPE - 32, 21, BRIGHT);
-		}
-
-		Text(GetThree(heading), X, TAPE - 34, 30, BRIGHT);
-		Stroke({X, TAPE + 4, X, TAPE + 34}, BRIGHT, 4);
-		Stroke({X - 9, TAPE + 14, X, TAPE + 3, X + 9, TAPE + 14}, BRIGHT, 4);
+		DrawTargets(state);
+		DrawWindows(state);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -360,7 +331,7 @@ class RIS_FcrPage : RIS_Ah64Page
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void DrawTargets()
+	protected void DrawTargets(notnull RIS_ScreenState state)
 	{
 		float x, y, distance;
 		RIS_RadarMemory memory = m_Radar.GetMemory();
@@ -408,6 +379,16 @@ class RIS_FcrPage : RIS_Ah64Page
 
 		if (!target && m_Radar.GetAim(position) && FindInPicture(position, x, y, distance))
 			DrawPlace(x, y);
+
+		RIS_RadarContact other;
+		if (!m_Radar.GetOtherAim(position, other) || !FindInPicture(position, x, y, distance))
+			return;
+
+		if (!other)
+			DrawPlace(x, y);
+
+		if (!m_Radar.IsOtherHidden() || Math.Mod(state.m_fTime, FLASH) < FLASH * 0.5)
+			DrawOther(state, x, y, other && other == target);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -490,8 +471,23 @@ class RIS_FcrPage : RIS_Ah64Page
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return what the target was chosen with, after a letter for the seat: P the pilot, C the gunner. Only the gunner has the TADS,
+	//! so that needs none.
+	protected string GetSightWord(notnull RIS_ScreenState state)
+	{
+		string source = m_Radar.GetSourceWord();
+		if (source == "TADS")
+			return source;
+
+		if (state.m_bIsGunner)
+			return "C-" + source;
+
+		return "P-" + source;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! How many the radar sees, what the target was chosen with and how far it is, and the weapon
-	protected void DrawWindows()
+	protected void DrawWindows(notnull RIS_ScreenState state)
 	{
 		Window(828, 84, 924, 128, BRIGHT);
 		Text(m_Radar.GetContacts().Count().ToString(), 910, 106, 27, BRIGHT, 1);
@@ -502,7 +498,7 @@ class RIS_FcrPage : RIS_Ah64Page
 		{
 			float distance;
 			m_Radar.GetBearing(position, distance);
-			Text("P-" + m_Radar.GetSourceWord(), 156, 868, 22, BRIGHT, -1);
+			Text(GetSightWord(state), 156, 868, 22, BRIGHT, -1);
 			Text("R" + GetTenths(distance), 376, 868, 22, BRIGHT, 1);
 		}
 
@@ -511,7 +507,13 @@ class RIS_FcrPage : RIS_Ah64Page
 		Box(480, 868, 520, 892, DIM);
 
 		Window(610, 852, 860, 902, BRIGHT, vector.Zero, 10);
-		if (!m_Selection.m_sProjectile.IsEmpty())
-			Text(RIS_WpnPage.GetKindWord(m_Selection.m_sProjectile) + " " + Math.Max(m_Selection.m_iRounds, 0).ToString(), 624, 888, 21, BRIGHT, -1);
+		RIS_SightState selection = m_Selection;
+		if (state.m_bIsGunner && state.m_Selected)
+			selection = state.m_Selected;
+
+		int rounds;
+		string weapon = RIS_WpnPage.GetWeaponWord(selection, rounds);
+		if (!weapon.IsEmpty())
+			Text(weapon + " " + rounds.ToString(), 624, 888, 21, BRIGHT, -1);
 	}
 }

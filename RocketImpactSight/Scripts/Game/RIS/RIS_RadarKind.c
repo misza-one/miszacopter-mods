@@ -67,6 +67,13 @@ class RIS_RadarKind : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return what draws into the picture of the gunner's camera
+	RIS_GunnerSight CreateGunnerSight()
+	{
+		return new RIS_GunnerSight();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return the range that comes nearest to the wanted one
 	int GetRange(int wanted)
 	{

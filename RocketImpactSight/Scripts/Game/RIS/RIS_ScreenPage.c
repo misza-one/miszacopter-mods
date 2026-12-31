@@ -9,8 +9,9 @@ class RIS_ScreenPage : RIS_LinePicture
 	static const int RADAR = 5;
 	static const int CAMERA = 6;
 
-	//! One that only the AH-64D has
+	//! Those that only the AH-64D has
 	static const int WEAPONS = 7;
+	static const int FLIGHT = 8;
 
 	//! The pages in the order in which a key goes through them
 	protected static const ref array<int> ORDER = {NAVIGATION, SYSTEMS, DEFENCE, RADAR, CAMERA};

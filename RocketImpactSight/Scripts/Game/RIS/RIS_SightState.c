@@ -60,6 +60,11 @@ class RIS_SightState
 	vector m_vCrewTarget;
 	string m_sSource;
 
+	//! For the helmet of the AH-64D: the number of the target on the map or the word for what it was chosen with, and whether the
+	//! radar sees it
+	string m_sTargetWord;
+	bool m_bRadarRange;
+
 	//! True when a shot fired now would hit too near to the helicopter
 	bool m_bTooClose;
 

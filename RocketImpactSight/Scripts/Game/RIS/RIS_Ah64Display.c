@@ -57,6 +57,27 @@ class RIS_Ah64Display : RIS_Display
 	protected float m_fLight = 1;
 	protected int m_iNextLook;
 	protected ref RIS_Ah64Cross m_Cross;
+
+	//! The whole helmet display. The start parameter -risOldHelmet 1 gives back the few symbols that were there before.
+	protected static const string OLD_HELMET = "risOldHelmet";
+	protected ref RIS_IhadssReader m_Reader;
+	protected ref RIS_IhadssPen m_Pen;
+	protected ref RIS_IhadssSymbols m_Symbols;
+
+	//! Key that leaves only what is needed for a shot, the same as in the Ka-52, and the context it works in
+	protected static const string FILTER_ACTION = "RIS_HudFilter";
+	protected static const string FILTER_CONTEXT = "RIS_HudContext";
+
+	//! The display of this player that is seen now, whether it was drawn since the end of the last frame, and out of what
+	protected static RIS_Ah64Display s_Waiting;
+	protected bool m_bDrawn;
+	protected RIS_SightState m_State;
+
+	//! The choice of the pilot stays the same in the next helicopter
+	protected static bool s_bLess;
+
+	//! True after it was switched on once. Who switches it off then wants it to stay off.
+	protected bool m_bStarted;
 	protected CanvasWidget m_wCanvas;
 	protected ref array<ref CanvasWidgetCommand> m_aCommands = {};
 	protected bool m_bVisible;
@@ -80,13 +101,24 @@ class RIS_Ah64Display : RIS_Display
 		if (type)
 			m_bFitted = vehicle.FindComponent(type) != null;
 
-		if (m_bFitted)
-			m_Cross = new RIS_Ah64Cross(vehicle);
+		if (!m_bFitted)
+			return;
+
+		m_Cross = new RIS_Ah64Cross(vehicle);
+		if (System.IsCLIParam(OLD_HELMET))
+			return;
+
+		m_Reader = new RIS_IhadssReader(vehicle);
+		m_Pen = new RIS_IhadssPen();
+		m_Symbols = new RIS_IhadssSymbols();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	void ~RIS_Ah64Display()
 	{
+		if (s_Waiting == this)
+			s_Waiting = null;
+
 		if (m_wCanvas)
 			m_wCanvas.RemoveFromHierarchy();
 	}
@@ -160,12 +192,18 @@ class RIS_Ah64Display : RIS_Display
 			return;
 		}
 
-		m_Cross.Hide();
 		m_fWidth = workspace.GetWidth();
 		m_fHeight = workspace.GetHeight();
 		m_fScale = m_fHeight / 1080;
 		m_wCanvas.SetSizeInUnits(Vector(m_fWidth, m_fHeight, 0));
 		m_fLight = Math.Max(state.m_fLight, SMALLEST_LIGHT);
+		if (m_Reader)
+		{
+			ShowHelmet(workspace, eye, state);
+			return;
+		}
+
+		m_Cross.Hide();
 		m_aCommands.Clear();
 
 		// Straight before the screens it would only lie between them
@@ -182,11 +220,100 @@ class RIS_Ah64Display : RIS_Display
 			AddWord("BRT " + state.m_iKnob.ToString(), KNOB_HEIGHT);
 
 		m_wCanvas.SetDrawCommands(m_aCommands);
-		if (!m_bVisible)
+		SetVisible(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The whole helmet display
+	protected void ShowHelmet(notnull WorkspaceWidget workspace, vector eye, notnull RIS_SightState state)
+	{
+		if (!m_bStarted)
 		{
-			m_bVisible = true;
-			m_wCanvas.SetVisible(true);
+			m_bStarted = true;
+			if (!m_Cross.IsOn())
+				m_Cross.Switch();
 		}
+
+		// The user wants the cross of WCS never to come back while the pilot wears the helmet, also when that is switched off
+		m_Cross.Hide(true);
+
+		// Straight before the screens it would lie on what the pilot wants to read there
+		if (!m_Cross.IsOn() || state.m_bAtScreens)
+		{
+			SetVisible(false);
+			return;
+		}
+
+		InputManager input = GetGame().GetInputManager();
+		input.ActivateContext(FILTER_CONTEXT);
+		if (input.GetActionTriggered(FILTER_ACTION))
+		{
+			s_bLess = !s_bLess;
+			SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.TOGGLE_ON);
+		}
+
+		m_Reader.Read(eye, state);
+		m_Reader.m_Data.m_bLess = s_bLess;
+		m_State = state;
+		s_Waiting = this;
+		SetVisible(true);
+
+		// The camera of the coming picture is known a little later (DrawBefore). Without that the last one has to do.
+		if (!m_bDrawn)
+		{
+			vector camera[4];
+			m_Vehicle.GetWorld().GetCurrentCamera(camera);
+			Draw(camera);
+		}
+
+		m_bDrawn = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while the helmet display of this player waits for the camera of the coming picture
+	static bool IsWaiting()
+	{
+		return s_Waiting && s_Waiting.m_bVisible;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] camera of the coming picture
+	static void DrawBefore(vector camera[4])
+	{
+		s_Waiting.Draw(camera);
+		s_Waiting.m_bDrawn = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Draw(vector camera[4])
+	{
+		CameraManager manager = GetGame().GetCameraManager();
+		if (!m_State || !m_wCanvas || !manager || !manager.CurrentCamera())
+			return;
+
+		m_Reader.ReadPlaces(camera, Math.Clamp(manager.CurrentCamera().GetVerticalFOV(), 1, 175), m_fWidth, m_fHeight, m_State);
+		m_Pen.Begin(m_fWidth, m_fHeight, m_fLight);
+		m_Symbols.Draw(m_Reader.m_Data, m_Pen);
+		m_Pen.End();
+		m_wCanvas.SetDrawCommands(m_Pen.m_aCommands);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while the helmet shows what the seeker does, then the marks of WCS go out
+	override bool HasSeeker()
+	{
+		return m_Reader && m_bVisible;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void SetVisible(bool isVisible)
+	{
+		if (m_bVisible == isVisible)
+			return;
+
+		m_bVisible = isVisible;
+		if (m_wCanvas)
+			m_wCanvas.SetVisible(isVisible);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -256,15 +383,22 @@ class RIS_Ah64Display : RIS_Display
 	//------------------------------------------------------------------------------------------------
 	override void Hide()
 	{
-		if (m_Cross)
+		// Behind a menu that of WCS must not come back for so long
+		if (m_Cross && !(m_Reader && m_bHelmet))
 			m_Cross.Show();
 
-		if (!m_bVisible)
-			return;
+		SetVisible(false);
+	}
 
-		m_bVisible = false;
-		if (m_wCanvas)
-			m_wCanvas.SetVisible(false);
+	//------------------------------------------------------------------------------------------------
+	override void Release()
+	{
+		if (s_Waiting == this)
+			s_Waiting = null;
+
+		Hide();
+		if (m_Cross)
+			m_Cross.Show();
 	}
 
 	//------------------------------------------------------------------------------------------------

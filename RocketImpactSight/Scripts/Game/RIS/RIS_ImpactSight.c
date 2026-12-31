@@ -273,6 +273,7 @@ class RIS_ImpactSight : RIS_FrameUser
 			m_Radar.Update(camera[3], camera[2], now);
 			m_State.m_bCrewTarget = m_Radar.GetAim(m_State.m_vCrewTarget);
 			m_State.m_sSource = m_Radar.GetSource();
+			m_State.m_sTargetWord = m_Radar.GetTargetWord(m_State.m_bRadarRange);
 		}
 
 		m_State.m_bAtScreens = m_Screens && m_Screens.IsViewed();

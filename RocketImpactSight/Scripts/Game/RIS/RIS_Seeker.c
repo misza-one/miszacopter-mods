@@ -8,6 +8,9 @@ class RIS_Seeker
 	bool m_bSees;
 	bool m_bLocked;
 
+	//! True while it waits for the pilot to confirm what it has found. On a server the place of that is not known (m_bSees).
+	bool m_bWaits;
+
 	//! Direction it looks in before it has locked anything
 	vector m_vAxis;
 

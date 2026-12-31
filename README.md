@@ -4,7 +4,7 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 
 ![Ka-52 cockpit at dusk, with marked targets on the moving map](pictures/cockpit.jpg)
 
-**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.10.0 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
+**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.11.0 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
 
 ## What it does
 
@@ -14,8 +14,9 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 - **Map page of the Ka-52:** shows what your paper map shows, with the same icons: bases, marks of your team, squads, tasks and names of places. Each group has its own button.
 - **Targets for the team:** what the crew marks shows on the paper maps of its side, with the time it was seen last. The button ПРД on the map page switches that off for the helicopter, `shareMarksWithTeam` in `RIS_Server.json` (in the profile of the server) for everybody.
 - **Warnings in the Ka-52:** when a missile is in the air, the defence page opens by itself, with a tone and a Russian voice that names direction and type (Igla, Stinger). A server decides whether directions are told: with `"missionHeader": {"m_WCS_Armament_Settings": {"m_eMWSWarningMode": 3}}` under `game`, `gameProperties` in its `config.json` every player gets them. Air defence mods can also report a radar that follows you and missiles from any distance (`RIS_Radar.Register`, `SCR_HelicopterControllerComponent.RIS_SetThreat`, both called by name).
-- **AH-64D:** two pilot screens after the real ones: weapons (WPN), warnings (ASE), radar (FCR) and a map with your nose always up (TSD). The radar sits in the dome above the rotor, so you can hide behind a hill and let only the dome look over it. When a radar follows you or a missile comes, the left screen turns to ASE by itself and an English voice warns, with the hour on the clock when the server tells directions. A line of sight mark takes the place of the glowing WCS cross in the cockpit. The gunner keeps the WCS screens for now.
-- **Not on the real AH-64D, my additions:** the red arc and MISSILE, the yellow arc and LAUNCH, the number of flares, memory and colours of the radar, bases, tasks and squads on the map.
+- **AH-64D:** screens after the real ones, two for the pilot and three for the gunner: weapons (WPN), warnings (ASE), radar (FCR), flight (FLT), a map with your nose always up (TSD), and the gunner's sight (TADS, thermal or television). The radar sits in the dome above the rotor, so you can hide behind a hill and let only the dome look over it. When a radar follows you or a missile comes, the pilot's left screen turns to ASE by itself and an English voice warns, with the hour on the clock when the server tells directions. Pilot and gunner each have a target of their own and see that of the other.
+- **Helmet display of the AH-64D pilot** after the real one, in place of that of WCS: heading, speed, heights, climb, horizon, flight path, hover marks, the target, where your rockets land and the seconds until they hit. It changes with speed and hover. The HMD switch in the cockpit turns it on and off.
+- **Not on the real AH-64D, my additions:** the red arc and MISSILE, the yellow arc and LAUNCH, the number of flares, memory and colours of the radar, bases, tasks and squads on the map, the Stinger circle in the helmet, FIRE and the target frames in the gunner's camera. The rocket cursor lies where the rockets land, the real one tells where to turn. The flight page has no engine torque, because the game does not tell it.
 - **Gunner:** the cannon sets range and lead by itself. The fire lock works for the gunner too.
 - **Smooth zoom:** when a strong zoom costs too many frames, the picture of the gunner's camera is drawn at half resolution until you zoom out. The symbols stay sharp, and your saved graphics settings do not change. Only on screens with more than 1080 lines. `"fewerPixelsInSlowZoom": false` in `RIS_Settings.json` (profile folder of the game) switches it off.
 
@@ -24,14 +25,16 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 | ![Ka-52 HUD in its night colour](pictures/ka52-hud.jpg) | ![Ka-52 screens](pictures/ka52-screens.jpg) |
 | ![Mi-24 sight](pictures/mi24-sight.jpg) | ![Ka-52 gunner](pictures/ka52-gunner.jpg) |
 
-![AH-64D sight](pictures/ah64-sight.jpg)
+![Helmet display of the AH-64D](pictures/ah64-sight.jpg)
+
+![The three screens of the AH-64D gunner](pictures/ah64-gunner.jpg)
 
 ## Good to know
 
 - You need the helicopters of the WCS mods. This mod works with them, but does not load them for you.
 - In multiplayer the server has to run this mod.
 - Nothing changes in the UH-1H, Mi-8 and AH-6M. The real ones have no such computer.
-- The displays follow photos, films and manuals, those of the AH-64D a guide to a flight simulator. Where no source exists, as for the radar page of the Ka-52, it is my own design.
+- The displays follow photos, films and manuals, those of the AH-64D also guides to a flight simulator. Where no source exists, as for the radar page of the Ka-52, it is my own design.
 - Tested on PC only. On Xbox and PlayStation the Ka-52 starts with the map in place of the nose camera, to save performance. A button on the screen brings the camera.
 
 ## Keys
@@ -46,9 +49,9 @@ All of them can be changed in Settings, Controls.
 | Left Shift + M | moving map (Mi-24) |
 | Left Shift + R | radar on, then its range; hold: off (Ka-52, AH-64D) |
 | Left Shift + C | next target; hold: none (Ka-52, AH-64D) |
-| Left Shift + H | amount of data on the HUD (Ka-52) |
+| Left Shift + H | fewer symbols on the HUD and in the helmet (Ka-52, AH-64D) |
 | Numpad 0 | look straight at the screens (Ka-52, AH-64D) |
-| Numpad 7, 5 and 9 | next page on the left, middle (Ka-52 only) and right screen (Ka-52, AH-64D) |
+| Numpad 7, 5 and 9 | next page on the left, middle (Ka-52, AH-64D gunner) and right screen (Ka-52, AH-64D) |
 | Numpad 1, 3 and / | mark the target as hostile, own or unknown (Ka-52, AH-64D) |
 
 ## Report a bug
@@ -71,6 +74,7 @@ The mod has no dependency on WCS. It finds the classes of WCS by name while the 
 | `RIS_Display.c` and the displays below it | what each helicopter shows; they only read `RIS_SightState` |
 | `RIS_Radar.c`, `RIS_RadarMemory.c` | radar of the Ka-52 and the AH-64D and what it remembers |
 | `RIS_Screens.c`, `RIS_ScreenPage.c` | the cockpit screens and their pages; `RIS_Ka52Screens.c` and `RIS_Ah64Screens.c` know the two cockpits |
+| `RIS_Ihadss*.c`, `RIS_Ah64Display.c` | the helmet display of the AH-64D |
 
 Please do not send files of WCS or other mods, or code copied from them.
 

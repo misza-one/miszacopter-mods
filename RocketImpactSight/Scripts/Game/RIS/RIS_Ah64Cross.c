@@ -1,6 +1,7 @@
 //! The line of sight as WCS shows it in the AH-64D: a glowing cross that is a part of the cockpit, always lit, and the
 //! same mark once more in its helmet display when the pilot has switched that on. Both go out while the sight draws its
-//! own one, so that there are never two and always one. Everything else in the helmet display of WCS stays.
+//! own one, so that there are never two and always one. With the whole helmet display of our own that of WCS goes out as a
+//! whole, and the action in the cockpit that switches it on and off counts for ours (IsOn).
 class RIS_Ah64Cross
 {
 	//! Part of the model name of the cross in the cockpit
@@ -10,6 +11,7 @@ class RIS_Ah64Cross
 	protected static const string DISPLAY = "WCS_AH64D_HMDManagerComponent";
 	protected static const string ROOT = "m_wRoot";
 	protected static const string MARK = "LOSReticle";
+	protected static const string POWER = "m_bIsOn";
 
 	//! Milliseconds between two searches for the part, it can be missing or come later
 	protected static const int SEARCH_INTERVAL = 1000;
@@ -38,21 +40,43 @@ class RIS_Ah64Cross
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return true while the pilot has the helmet display switched on
+	bool IsOn()
+	{
+		bool isOn;
+		if (!m_Display)
+			return true;
+
+		int field = RIS_WcsLink.FindField(m_Display.Type(), POWER);
+		return field < 0 || !m_Display.Type().GetVariableValue(m_Display, field, isOn) || isOn;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! As the pilot does it with the action in the cockpit. It only counts for this player.
+	void Switch()
+	{
+		int result;
+		if (m_Display && IsThere(m_Vehicle))
+			GetGame().GetScriptModule().Call(m_Display, "TogglePower", false, result);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Has to be called in every frame, because WCS makes a new helmet display whenever the pilot switches it on
-	void Hide()
+	//! \param[in] isWhole true for everything in the helmet display of WCS, false only for its line of sight
+	void Hide(bool isWhole = false)
 	{
 		m_bHidden = true;
 		FindPart();
 		if (IsThere(m_Part) && m_Part.GetFlags() & EntityFlags.VISIBLE)
 			m_Part.ClearFlags(EntityFlags.VISIBLE, false);
 
-		// WCS sets the mark visible itself, so it is made transparent
+		// WCS sets both visible itself, so they are made transparent
 		Widget root = GetRoot();
 		if (root != m_wRoot)
 		{
 			m_wRoot = root;
-			m_wMark = null;
-			if (root)
+			m_wMark = root;
+			if (root && !isWhole)
 				m_wMark = root.FindAnyWidget(MARK);
 		}
 

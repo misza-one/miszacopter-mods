@@ -66,7 +66,7 @@ class RIS_PagePicture : Managed
 		m_Page.m_iLooked = -1;
 		foreach (int i, RIS_Screen screen : screens)
 		{
-			if (screen.GetPage() != m_Page)
+			if (screen.GetPage() != m_Page || !screen.IsVisible())
 				continue;
 
 			shown |= 1 << i;

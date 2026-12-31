@@ -46,6 +46,9 @@ class RIS_GunnerStation : RIS_FrameUser
 		if (m_Camera)
 			m_Layer = new RIS_GunLayer(vehicle, m_Camera.GetTurret(), m_Camera);
 
+		if (radar)
+			m_Sight = radar.CreateGunnerSight();
+
 		GetGame().GetCallqueue().CallLater(Update, 0, true);
 	}
 
