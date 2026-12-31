@@ -1,22 +1,13 @@
-//! The large screens of the Ka-52. In the game the two in the middle show a still picture, and the outer ones, in front of
-//! the pilot and of the gunner, are dark. Every page can be called on each of them with the buttons in its frame, also when
-//! another one shows it already, and each of the three before a seat has a key that goes through the pages. Nothing else
-//! changes them, only a missile calls the defence page on the left one in the middle, on the side of the pilot. What they
-//! show is up to each player.
+//! The large screens in a cockpit. Every page of the helicopter can be called on each of them with the buttons in its frame,
+//! also when another one shows it already, and those before a seat have keys that go through the pages. Nothing else changes
+//! them, only a missile calls the defence page. What they show is up to each player. Which screens and pages there are, a class
+//! of its own knows for each helicopter.
 class RIS_Screens : Managed
 {
-	//! Parts of the model names of the screens, the left ones first
-	static const ref array<string> OUTER_PARTS = {"KA52/VehParts/MFD/MFD_Left.", "KA52/VehParts/MFD/MFD_Right."};
-	protected static const ref array<string> MIDDLE_PARTS = {"KA52/VehParts/MFD/MFD_Left_Middle.", "KA52/VehParts/MFD/MFD_Right_Middle."};
-
-	//! In the middle, and the outer ones
-	protected static const int LEFT = 0;
-	protected static const int RIGHT = 1;
-	protected static const int OUTER_LEFT = 2;
-	protected static const int OUTER_RIGHT = 3;
-
 	//! Keys, and the contexts they work in. Those for the pages belong to the screens of the seat from the left to the right.
 	protected static const ref array<string> PAGE_ACTIONS = {"RIS_LeftPage", "RIS_MiddlePage", "RIS_RightPage"};
+
+	protected static const int MIDDLE_KEY = 1;
 
 	//! The same with this at the end go to the page before
 	protected static const string BACK = "Back";
@@ -25,6 +16,7 @@ class RIS_Screens : Managed
 	protected static const string NEARER_ACTION = "RIS_ScreenZoomIn";
 	protected static const string FARTHER_ACTION = "RIS_ScreenZoomOut";
 	protected static const string PAGE_CONTEXT = "RIS_ScreenPageContext";
+	protected static const string MIDDLE_CONTEXT = "RIS_MiddleScreenContext";
 	protected static const string CAMERA_CONTEXT = "RIS_ScreenCameraContext";
 	protected static const string ZOOM_CONTEXT = "RIS_ScreenZoomContext";
 
@@ -47,11 +39,8 @@ class RIS_Screens : Managed
 	//! Longest time in seconds between two frames that counts
 	protected static const float LONGEST_FRAME = 0.1;
 
-	//! Numbers of the pages on the screens, for the next helicopter
-	protected static ref array<int> s_aNumbers = {RIS_ScreenPage.SYSTEMS, RIS_ScreenPage.CAMERA, RIS_ScreenPage.RADAR, RIS_ScreenPage.RADAR};
-
-	//! True after the first helicopter, from then on they are what the player has chosen
-	protected static bool s_bHasBegun;
+	//! Numbers of the pages on the screens, the same list for all helicopters of that kind, so that the next one begins with them
+	protected ref array<int> m_aNumbers;
 
 	protected ref array<ref RIS_Screen> m_aScreens = {};
 
@@ -61,14 +50,16 @@ class RIS_Screens : Managed
 	//! All pages, and the picture of each
 	protected ref array<ref RIS_ScreenPage> m_aPages = {};
 	protected ref array<ref RIS_PagePicture> m_aPictures = {};
+
+	//! Null in a helicopter without it
 	protected ref RIS_CameraPage m_Camera;
-	protected ref RIS_MapPage m_Map;
+	protected ref RIS_ScreenPage m_Map;
 	protected ref RIS_ScreenState m_State = new RIS_ScreenState();
 	protected ref RIS_ScreenView m_View = new RIS_ScreenView();
 	protected ref RIS_Knob m_ZoomKnob = new RIS_Knob("RIS_CameraZoomKnob");
 	protected ref RIS_Knob m_MapKnob = new RIS_Knob("RIS_MapZoomKnob");
 
-	//! What the left screen showed before a radar or a missile came, -1 while there is none. Until when that lasts, and until
+	//! What that screen showed before a radar or a missile came, -1 while there is none. Until when that lasts, and until
 	//! when another missile belongs to the same attack.
 	protected int m_iBefore = -1;
 	protected float m_fAlarm;
@@ -81,42 +72,67 @@ class RIS_Screens : Managed
 	//! \return null for a helicopter without these screens
 	static RIS_Screens Create(notnull IEntity vehicle, RIS_Radar radar)
 	{
-		array<IEntity> parts = RIS_Screen.FindParts(vehicle, MIDDLE_PARTS);
-		parts.InsertAll(RIS_Screen.FindParts(vehicle, OUTER_PARTS));
-		if (!radar || parts.Count() < MIDDLE_PARTS.Count() + OUTER_PARTS.Count())
+		RIS_Screens screens;
+		array<IEntity> parts = RIS_Ka52Screens.FindScreens(vehicle);
+		if (radar && !parts.IsEmpty())
+		{
+			screens = new RIS_Ka52Screens();
+			screens.Setup(vehicle, radar, parts);
+			return screens;
+		}
+
+		parts = RIS_Ah64Screens.FindScreens(vehicle);
+		if (parts.IsEmpty())
 			return null;
 
-		RIS_Screens screens = new RIS_Screens();
+		screens = new RIS_Ah64Screens();
 		screens.Setup(vehicle, radar, parts);
 		return screens;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Setup(notnull IEntity vehicle, notnull RIS_Radar radar, notnull array<IEntity> parts)
+	protected void Setup(notnull IEntity vehicle, RIS_Radar radar, notnull array<IEntity> parts)
 	{
 		m_State.m_Vehicle = vehicle;
 		m_State.m_Radar = radar;
 		m_State.m_Defence = new RIS_WcsDefence(vehicle);
 		m_State.m_Gunner = RIS_GunnerCamera.Find(vehicle);
-		m_Camera = new RIS_CameraPage(vehicle);
-		radar.SetPage(m_Camera);
-		m_Map = new RIS_MapPage(radar);
-		m_aPages = {m_Map, new RIS_SystemsPage(), new RIS_DefencePage(), new RIS_RadarPage(radar), m_Camera};
+		CreatePages(vehicle, radar);
 		foreach (RIS_ScreenPage page : m_aPages)
 		{
 			m_aPictures.Insert(new RIS_PagePicture(page));
 		}
 
-		// For the camera the game draws the world a second time. A console shows it only to who calls it.
-		if (!s_bHasBegun && RIS_Settings.IsConsole())
-			s_aNumbers[RIGHT] = RIS_ScreenPage.NAVIGATION;
-
-		s_bHasBegun = true;
 		foreach (int i, IEntity part : parts)
 		{
 			m_aScreens.Insert(new RIS_Screen(part, this));
-			m_aScreens[i].SetPage(FindPage(s_aNumbers[i]));
+			m_aScreens[i].SetPage(FindPage(m_aNumbers[i]));
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Has to make all pages there are, and the list of those the screens begin with
+	protected void CreatePages(notnull IEntity vehicle, RIS_Radar radar);
+
+	//------------------------------------------------------------------------------------------------
+	//! \return what speaks in this helicopter instead of the sound of WCS
+	RIS_VoiceAlarm CreateVoice()
+	{
+		return new RIS_Ka52Voice();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true when the gunner has some of them, too
+	bool IsForGunner()
+	{
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return where the buttons are in the frames of the screens
+	RIS_ScreenFrame CreateFrame()
+	{
+		return new RIS_ScreenFrame();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -167,16 +183,7 @@ class RIS_Screens : Managed
 
 	//------------------------------------------------------------------------------------------------
 	//! \param[in] selected what the player on this seat can fire, null when that is not known
-	void SetWeapon(RIS_SightState selected)
-	{
-		m_State.m_sWeapon = string.Empty;
-		m_State.m_sFireMode = string.Empty;
-		if (!selected)
-			return;
-
-		m_State.m_sWeapon = RIS_Ka52Display.GetWeaponName(selected);
-		m_State.m_sFireMode = RIS_Ka52Display.GetModeName(selected);
-	}
+	void SetWeapon(RIS_SightState selected);
 
 	//------------------------------------------------------------------------------------------------
 	protected void UpdateClock()
@@ -210,13 +217,43 @@ class RIS_Screens : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The pilot sits on the left, the gunner on the right. The one in the middle counts for both.
-	protected void FindSeat()
+	//! Has to find the screens before the seat of the player
+	protected void FindSeat();
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the screen on which a radar or a missile calls the defence page
+	protected RIS_Screen GetAlarmScreen();
+
+	//------------------------------------------------------------------------------------------------
+	//! \return what the player reads at a button that calls this page, empty when there is none
+	string GetPageHint(int number)
 	{
-		m_aSeat = {m_aScreens[OUTER_LEFT], m_aScreens[LEFT], m_aScreens[RIGHT]};
-		IEntity player = SCR_PlayerController.GetLocalControlledEntity();
-		if (player && m_State.m_Vehicle.CoordToLocal(player.GetOrigin())[0] > 0)
-			m_aSeat = {m_aScreens[LEFT], m_aScreens[RIGHT], m_aScreens[OUTER_RIGHT]};
+		return RIS_ScreenPage.GetPageHint(number);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return number of the page this button calls on every page, -1 for one that belongs to the page
+	int GetCalledPage(int button)
+	{
+		if (button < RIS_ScreenButtons.LOWER)
+			return button;
+
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] step 1 for the page after this one, -1 for the one before
+	protected int GetNextPage(int number, int step)
+	{
+		return RIS_ScreenPage.GetNext(number, step);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] key number in PAGE_ACTIONS
+	//! \return the screen of this seat whose pages the key goes through, null when there is none
+	protected RIS_Screen GetKeyScreen(int key)
+	{
+		return m_aSeat[key];
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -238,7 +275,9 @@ class RIS_Screens : Managed
 	//! \param[in] keepsKey true when the key for the view of them still counts
 	void Hide(bool keepsKey = false)
 	{
-		m_Camera.SetLookedAt(false);
+		if (m_Camera)
+			m_Camera.SetLookedAt(false);
+
 		m_View.Stop(keepsKey);
 		foreach (RIS_Screen screen : m_aScreens)
 		{
@@ -264,6 +303,13 @@ class RIS_Screens : Managed
 		}
 
 		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while the view of the screens (RIS_ScreenView) is on
+	bool IsViewed()
+	{
+		return m_View.IsWanted();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -295,11 +341,11 @@ class RIS_Screens : Managed
 		foreach (int i, RIS_Screen other : m_aScreens)
 		{
 			if (other == screen)
-				s_aNumbers[i] = number;
+				m_aNumbers[i] = number;
 		}
 
 		// What the player has chosen stays, whatever was there before a missile came
-		if (screen == m_aScreens[LEFT])
+		if (screen == GetAlarmScreen())
 			m_iBefore = -1;
 	}
 
@@ -320,6 +366,11 @@ class RIS_Screens : Managed
 	{
 		InputManager input = GetGame().GetInputManager();
 		input.ActivateContext(PAGE_CONTEXT);
+
+		// A key without a screen must not stand in the list of keys either
+		if (GetKeyScreen(MIDDLE_KEY))
+			input.ActivateContext(MIDDLE_CONTEXT);
+
 		foreach (int i, string action : PAGE_ACTIONS)
 		{
 			int step;
@@ -330,11 +381,15 @@ class RIS_Screens : Managed
 			else
 				continue;
 
-			Show(m_aSeat[i], RIS_ScreenPage.GetNext(m_aSeat[i].GetPage().GetNumber(), step));
+			RIS_Screen paged = GetKeyScreen(i);
+			if (!paged)
+				continue;
+
+			Show(paged, GetNextPage(paged.GetPage().GetNumber(), step));
 			Click();
 		}
 
-		if (m_ZoomKnob.Update())
+		if (m_Camera && m_ZoomKnob.Update())
 			m_Camera.ZoomTo(m_ZoomKnob.GetPart());
 
 		if (m_MapKnob.Update())
@@ -343,11 +398,13 @@ class RIS_Screens : Managed
 		bool isLookedAt;
 		foreach (RIS_Screen screen : m_aScreens)
 		{
-			isLookedAt = isLookedAt || screen.GetPage() == m_Camera && screen.IsLookedAt();
+			isLookedAt = isLookedAt || m_Camera && screen.GetPage() == m_Camera && screen.IsLookedAt();
 		}
 
-		m_Camera.SetLookedAt(isLookedAt);
-		if (IsShown(m_Camera))
+		if (m_Camera)
+			m_Camera.SetLookedAt(isLookedAt);
+
+		if (m_Camera && IsShown(m_Camera))
 		{
 			input.ActivateContext(CAMERA_CONTEXT);
 			if (input.GetActionTriggered(CHANNEL_ACTION) && m_Camera.ChangeChannel())
@@ -399,7 +456,7 @@ class RIS_Screens : Managed
 				return screen.GetPage();
 		}
 
-		if (IsShown(m_Camera))
+		if (m_Camera && IsShown(m_Camera))
 			return m_Camera;
 
 		if (IsShown(m_Map))
@@ -409,11 +466,14 @@ class RIS_Screens : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! While a radar has the helicopter or missiles are in the air, the left screen shows what is known of them. Whoever
+	//! While a radar has the helicopter or missiles are in the air, one screen shows what is known of them. Whoever
 	//! chooses another page there keeps it until the next missile comes.
 	protected void UpdateAlarm(float now)
 	{
-		RIS_Screen screen = m_aScreens[LEFT];
+		RIS_Screen screen = GetAlarmScreen();
+		if (!screen)
+			return;
+
 		RIS_ScreenPage defence = FindPage(RIS_ScreenPage.DEFENCE);
 		bool isAttacked = m_State.m_Defence.IsAttacked();
 		if (isAttacked || m_State.m_Defence.IsTracked())

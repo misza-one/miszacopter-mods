@@ -122,6 +122,31 @@ class RIS_ImpactSight : RIS_FrameUser
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The radar and the screens go on without the sight, like in the AH-64D for a pilot without the helmet
+	protected void UpdateScreens(notnull BaseWorld world, float now)
+	{
+		if (!m_Screens)
+			return;
+
+		vector camera[4];
+		world.GetCurrentCamera(camera);
+		if (m_Radar)
+		{
+			m_Radar.Update(camera[3], camera[2], now);
+			if (now >= m_fNextScan || m_fNextScan > now + SCAN_INTERVAL)
+			{
+				m_fNextScan = now + SCAN_INTERVAL;
+				ShareMarker(world);
+			}
+		}
+
+		m_Brightness.UpdateKnob(m_Screens.AreLookedAt());
+		m_Brightness.Get(m_Display.GetLight(), now);
+		m_Screens.SetWeapon(null);
+		m_Screens.Update(camera[3], camera[2], now, m_Display.GetLight(), m_Brightness);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return metres the pilot has set with the knob on that sight
 	static float GetKnobRange(notnull BaseCollimatorSightsComponent sight)
 	{
@@ -226,6 +251,7 @@ class RIS_ImpactSight : RIS_FrameUser
 				SCR_PopUpNotification.GetInstance().PopupMsg(missing, MESSAGE_TIME);
 
 			m_bTold = true;
+			UpdateScreens(world, now);
 			return;
 		}
 
@@ -249,6 +275,7 @@ class RIS_ImpactSight : RIS_FrameUser
 			m_State.m_sSource = m_Radar.GetSource();
 		}
 
+		m_State.m_bAtScreens = m_Screens && m_Screens.IsViewed();
 		if (m_Screens)
 		{
 			m_Screens.SetWeapon(m_State);

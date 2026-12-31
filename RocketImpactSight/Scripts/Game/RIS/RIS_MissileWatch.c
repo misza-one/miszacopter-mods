@@ -251,7 +251,7 @@ class RIS_MissileWatch : Managed
 		{
 			foreach (RIS_Missile missile : m_aMissiles)
 			{
-				bool comes = !isComing || missile.IsComing(now) || isLaunch && !missile.IsJudged();
+				bool comes = Comes(missile, now, isLaunch, isComing);
 				if (comes || isLaunch)
 					AddDirection(missile.m_vStart, comes, sectors, incoming);
 			}
@@ -265,6 +265,38 @@ class RIS_MissileWatch : Managed
 		{
 			if (threats.IsMissile(i))
 				AddDirection(place, true, sectors, incoming);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] isLaunch,isComing see GetRules
+	protected bool Comes(notnull RIS_Missile missile, float now, bool isLaunch, bool isComing)
+	{
+		return !isComing || missile.IsComing(now) || isLaunch && !missile.IsJudged();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Adds the places from which those missiles were fired that AddDirections calls coming
+	void AddPlaces(float now, notnull array<vector> places)
+	{
+		bool isLaunch, isComing;
+		if (!m_aMissiles.IsEmpty() && GetRules(isLaunch, isComing))
+		{
+			foreach (RIS_Missile missile : m_aMissiles)
+			{
+				if (Comes(missile, now, isLaunch, isComing))
+					places.Insert(missile.m_vStart);
+			}
+		}
+
+		RIS_ThreatAlarm threats = GetThreats();
+		if (!threats)
+			return;
+
+		foreach (int i, vector place : threats.GetPlaces())
+		{
+			if (threats.IsMissile(i))
+				places.Insert(place);
 		}
 	}
 
@@ -306,13 +338,19 @@ class RIS_MissileWatch : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \return 0 when that place is ahead, then clockwise in steps of 45 degrees
-	static int GetSector(notnull IEntity vehicle, vector place)
+	//! \return degrees clockwise from the nose to that place, more than -360 and less than 360
+	static float GetBearing(notnull IEntity vehicle, vector place)
 	{
 		vector nose = vehicle.GetWorldTransformAxis(2);
 		vector way = place - vehicle.GetOrigin();
-		float bearing = (Math.Atan2(way[0], way[2]) - Math.Atan2(nose[0], nose[2])) * Math.RAD2DEG;
-		int sector = Math.Round(bearing / 45);
+		return (Math.Atan2(way[0], way[2]) - Math.Atan2(nose[0], nose[2])) * Math.RAD2DEG;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return 0 when that place is ahead, then clockwise in steps of 45 degrees
+	static int GetSector(notnull IEntity vehicle, vector place)
+	{
+		int sector = Math.Round(GetBearing(vehicle, place) / 45);
 		return (sector + 16) % 8;
 	}
 

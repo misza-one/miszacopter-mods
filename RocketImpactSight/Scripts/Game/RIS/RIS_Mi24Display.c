@@ -85,12 +85,22 @@ class RIS_Mi24Display : RIS_GlassDisplay
 	//! middle, and from the middle up and down. The letters stand for Russian ones: P for П, R for Р,
 	//! A for А, B for В, T for Т, Y for У, H for Ч.
 	protected static const string LETTERS = "0123456789PRABTYH";
-	protected static const ref array<int> LETTER_BARS = {63, 6, 91, 79, 102, 109, 125, 7, 127, 111, 55, 115, 119, 127, 385, 110, 102};
+	protected static const string LETTER_BARS = "63|6|91|79|102|109|125|7|127|111|55|115|119|127|385|110|102";
+	protected static ref array<int> s_aLetterBars;
 
 	protected BaseCollimatorSightsComponent m_Sight;
 	protected ref RIS_WeaponWindows m_Windows;
 	protected ref RIS_GlassLamp m_RangeLamp;
 	protected ref RIS_GlassLamp m_PowerLamp;
+
+	//------------------------------------------------------------------------------------------------
+	protected static array<int> GetLetterBars()
+	{
+		if (!s_aLetterBars)
+			s_aLetterBars = RIS_Table.SplitInts(LETTER_BARS);
+
+		return s_aLetterBars;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void RIS_Mi24Display(notnull IEntity vehicle)
@@ -482,7 +492,7 @@ class RIS_Mi24Display : RIS_GlassDisplay
 				continue;
 			}
 
-			AddLetter(x, LETTER_BARS[letter]);
+			AddLetter(x, GetLetterBars()[letter]);
 			x += LETTER_STEP;
 		}
 	}

@@ -1,0 +1,321 @@
+//! One page of a multipurpose display (MPD) of the AH-64D. All places and sizes are thousandths of the screen from its upper left
+//! corner, y downwards. What does nothing in the game is dim. The colours are not those one sees: the screen glows, and these
+//! were measured in the cockpit to look like the real ones.
+class RIS_Ah64Page : RIS_ScreenPage
+{
+	protected static const vector BRIGHT = "0 170 5";
+	protected static const vector DIM = "0 25 3";
+	protected static const vector AMBER = "255 117 0";
+	protected static const vector CYAN = "0 92 255";
+	protected static const vector DANGER = "255 0 0";
+	protected static const vector PALE = "255 170 170";
+	protected static const vector PLAIN = "165 170 165";
+
+	//! Width of a common line, heights of letters, and of those in windows
+	protected static const float THIN = 3.4;
+	protected static const float SMALL = 23;
+	protected static const float MIDDLE = 25;
+
+	//! Upper and lower words
+	protected static const float UPPER = 50;
+	protected static const float UNDER = 952;
+
+	//! Seconds for one flash, and part of the light that is left of something that has gone. A screen glows, so for a target that shall
+	//! look half as bright a colour has to be much darker.
+	protected static const float FLASH = 0.4;
+	protected static const float GONE = 0.5;
+	protected static const float OLD = 0.14;
+	protected static const float EMPTY = 0.05;
+
+	//! Pixels for one thousandth, and what is left of all colours now
+	protected float m_fScale = 1;
+	protected float m_fFade = 1;
+
+	protected HelicopterControllerComponent m_Engines;
+
+	//------------------------------------------------------------------------------------------------
+	override array<ref CanvasWidgetCommand> Paint(notnull RIS_ScreenState state, float width, float height)
+	{
+		m_fPixels = width;
+		m_fHeight = height;
+		m_fLight = state.m_fLight;
+		m_fScale = width / 1000;
+		m_fFade = 1;
+		m_aCommands = {};
+		if (IsPowered(state))
+			Draw(state);
+		else
+			Box(0, 0, 1000, 1000, vector.Zero, true);
+
+		return m_aCommands;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while the generators run, before that the screens are dark
+	protected bool IsPowered(notnull RIS_ScreenState state)
+	{
+		if (!m_Engines)
+			m_Engines = HelicopterControllerComponent.Cast(state.m_Vehicle.FindComponent(HelicopterControllerComponent));
+
+		return !m_Engines || m_Engines.IsEngineOn();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsFlash(notnull RIS_ScreenState state)
+	{
+		return Math.Mod(state.m_fTime, FLASH) < FLASH * 0.5;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int GetColor(vector color)
+	{
+		float light = m_fLight * m_fFade;
+		int red = color[0] * light;
+		int green = color[1] * light;
+		int blue = color[2] * light;
+		return 0xFF000000 | red << 16 | green << 8 | blue;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Scale(notnull array<float> corners)
+	{
+		foreach (int i, float corner : corners)
+		{
+			corners[i] = corner * m_fScale;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Stroke(notnull array<float> corners, vector color, float width = THIN, bool isClosed = false)
+	{
+		Scale(corners);
+		LineDrawCommand line = new LineDrawCommand();
+		line.m_Vertices = corners;
+		line.m_iColor = GetColor(color);
+		line.m_fWidth = Math.Max(width * m_fScale, 1);
+		line.m_bShouldEnclose = isClosed;
+		m_aCommands.Insert(line);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Fill(notnull array<float> corners, vector color)
+	{
+		Scale(corners);
+		PolygonDrawCommand area = new PolygonDrawCommand();
+		area.m_Vertices = corners;
+		area.m_iColor = GetColor(color);
+		m_aCommands.Insert(area);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Box(float left, float top, float right, float bottom, vector color, bool isFilled = false, float width = THIN)
+	{
+		if (isFilled)
+			Fill({left, top, right, top, right, bottom, left, bottom}, color);
+		else
+			Stroke({left, top, right, top, right, bottom, left, bottom}, color, width, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A black window with round corners and a frame
+	protected void Window(float left, float top, float right, float bottom, vector color, vector filling = vector.Zero, float radius = 12)
+	{
+		array<float> corners = {};
+		for (int i = 0; i < 4; i++)
+		{
+			float x = right - radius;
+			float y = bottom - radius;
+			if (i > 1)
+				x = left + radius;
+
+			if (i == 0 || i == 3)
+				y = top + radius;
+
+			for (int k = 0; k < 4; k++)
+			{
+				float angle = (i * 90 - 90 + k * 30) * Math.DEG2RAD;
+				corners.Insert(x + Math.Cos(angle) * radius);
+				corners.Insert(y + Math.Sin(angle) * radius);
+			}
+		}
+
+		array<float> area = {};
+		area.Copy(corners);
+		Fill(area, filling);
+		Stroke(corners, color, THIN, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] from,to degrees from above, clockwise
+	protected void Circle(float x, float y, float radius, vector color, float width = THIN, float from = 0, float to = 360, bool isFilled = false)
+	{
+		array<float> corners = {};
+		int steps = Math.Max(Math.Round((to - from) / 360 * Math.Max(16, radius * 0.3)), 6);
+		bool isWhole = to - from >= 360;
+		int count = steps;
+		if (!isWhole)
+			count++;
+
+		for (int i = 0; i < count; i++)
+		{
+			float angle = (from + (to - from) * i / steps) * Math.DEG2RAD;
+			corners.Insert(x + Math.Sin(angle) * radius);
+			corners.Insert(y - Math.Cos(angle) * radius);
+		}
+
+		if (isFilled)
+			Fill(corners, color);
+		else
+			Stroke(corners, color, width, isWhole);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] angle degrees from above, clockwise
+	//! \param[in] from,to distances from x and y
+	protected void Dashes(float x, float y, float angle, float from, float to, vector color, float width)
+	{
+		float right = Math.Sin(angle * Math.DEG2RAD);
+		float down = -Math.Cos(angle * Math.DEG2RAD);
+		for (float at = from; at < to; at += 19)
+		{
+			float end = Math.Min(at + 11, to);
+			Stroke({x + right * at, y + down * at, x + right * end, y + down * end}, color, width);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] y middle of the letters
+	//! \param[in] align -1 when x is the left end of the word, 0 its middle, 1 its right end
+	//! \param[in] width of the lines, 0 for the usual one
+	//! \return width of the word
+	protected float Text(string word, float x, float y, float height, vector color, int align = 0, float width = 0)
+	{
+		float wide = RIS_LatinStrokes.GetWidth(word, height);
+		if (width <= 0)
+			width = Math.Max(height * 0.125, 2.4);
+
+		array<ref array<float>> strokes = RIS_LatinStrokes.Write(word, x - wide * (align + 1) * 0.5, y + height * 0.5, height);
+		foreach (array<float> stroke : strokes)
+		{
+			Stroke(stroke, color, width);
+		}
+
+		return wide;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What is chosen stands in a frame
+	protected void Boxed(string word, float x, float y, vector color, int align = 0)
+	{
+		float wide = RIS_LatinStrokes.GetWidth(word, SMALL);
+		float left = x - wide * (align + 1) * 0.5;
+		Box(left - 6, y - SMALL * 0.5 - 6, left + wide + 6, y + SMALL * 0.5 + 6, vector.Zero, true);
+		Box(left - 6, y - SMALL * 0.5 - 6, left + wide + 6, y + SMALL * 0.5 + 6, color, false, 3);
+		Text(word, x, y, SMALL, color, align);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A word and below it what is chosen
+	protected void Choice(string word, string chosen, float x, float y, vector color, int align = 0)
+	{
+		Text(word, x, y - 17, SMALL, color, align);
+		Boxed(chosen, x, y + 19, color, align);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A word that calls another page has an arrow above it
+	protected void Leads(string word, float x, float y, vector color, int align = 0)
+	{
+		float wide = Text(word, x, y, SMALL, color, align);
+		float left = x - wide * (align + 1) * 0.5;
+		float top = y - SMALL * 0.5 - 9;
+		Stroke({left - 1, top, left + wide + 1, top}, color, 2.8);
+		Stroke({left + wide - 10, top - 5, left + wide + 1, top, left + wide - 10, top + 5}, color, 2.8);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A number in a window of its own, like the heading
+	protected void Number(string word, float x, float y, float width = 84, float height = MIDDLE)
+	{
+		Window(x - width * 0.5, y - 21, x + width * 0.5, y + 21, BRIGHT, vector.Zero, 13);
+		Text(word, x, y, height, BRIGHT);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The own helicopter with its nose above: a circle with a dot, the tail and its rotor
+	protected void OwnShip(float x, float y, float size)
+	{
+		Circle(x, y, 20 * size, CYAN, 6.5 * size);
+		Circle(x, y, 4.5 * size, CYAN, 0, 0, 360, true);
+		Stroke({x, y + 20 * size, x, y + 50 * size}, CYAN, 7.2 * size);
+		Stroke({x, y + 40 * size, x - 12 * size, y + 40 * size, x - 12 * size, y + 49 * size, x, y + 49 * size}, CYAN, 5.2 * size);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The cursor of the display, which rests in its corner
+	protected void Cursor()
+	{
+		float x = 66;
+		float y = UNDER - 22;
+		Circle(x, y, 15, BRIGHT, 4);
+		for (int angle = 45; angle < 360; angle += 90)
+		{
+			float right = Math.Sin(angle * Math.DEG2RAD);
+			float down = -Math.Cos(angle * Math.DEG2RAD);
+			Stroke({x + right * 15, y + down * 15, x + right * 46, y + down * 46}, BRIGHT, 4);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] mark what the crew takes a target for
+	override protected vector GetMarkColor(RIS_EMark mark, vector otherwise)
+	{
+		switch (mark)
+		{
+			case RIS_EMark.HOSTILE: return DANGER;
+			case RIS_EMark.UNKNOWN: return PLAIN;
+			case RIS_EMark.OWN: return CYAN;
+		}
+
+		return otherwise;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A target that is only a place: from the map, or one that is remembered
+	protected void DrawPlace(float x, float y)
+	{
+		Circle(x, y, 20, PLAIN, 4);
+		Stroke({x - 11, y, x + 11, y}, PLAIN, 4);
+		Stroke({x, y - 11, x, y + 11}, PLAIN, 4);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return kilometres with one digit behind the point
+	protected static string GetTenths(float metres)
+	{
+		int tenths = Math.Round(metres / 100);
+		return (tenths / 10).ToString() + "." + (tenths % 10).ToString();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return degrees, always with three digits
+	protected static string GetThree(float degrees)
+	{
+		int whole = Math.Round(degrees + 720);
+		string text = (whole % 360).ToString();
+		while (text.Length() < 3)
+		{
+			text = "0" + text;
+		}
+
+		return text;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return degrees from the nose to that place, clockwise
+	protected static float GetBearing(notnull RIS_ScreenState state, vector place)
+	{
+		vector way = place - state.m_Vehicle.GetOrigin();
+		return Math.Repeat(Math.Atan2(way[0], way[2]) * Math.RAD2DEG - state.m_Flight.m_fHeading, 360);
+	}
+}

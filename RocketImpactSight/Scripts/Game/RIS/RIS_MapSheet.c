@@ -56,14 +56,15 @@ class RIS_MapSheet : Managed
 
 	//------------------------------------------------------------------------------------------------
 	//! \param[in] hasNames true when the names of places have to be readable, otherwise they are not there
+	//! \param[in] hasGrid always the same for one sheet
 	//! \return true while the game does not need the map for itself
-	bool Prepare(bool hasNames)
+	bool Prepare(bool hasNames, bool hasGrid = true)
 	{
 		SCR_MapEntity mapEntity = SCR_MapEntity.GetMapInstance();
 		if ((!m_bPrepared || hasNames != m_bHasNames) && mapEntity && m_wMap)
 		{
 			m_bHasNames = hasNames;
-			m_bPrepared = mapEntity.RIS_Prepare(m_wMap, hasNames, NAMES);
+			m_bPrepared = mapEntity.RIS_Prepare(m_wMap, hasNames, NAMES, hasGrid);
 		}
 
 		return m_bPrepared;

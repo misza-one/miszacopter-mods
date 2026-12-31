@@ -10,9 +10,9 @@ enum RIS_EThreat
 //! (SCR_HelicopterControllerComponent.RIS_SetThreat). The warner of WCS only counts missiles that are fired within its range,
 //! 3 km as a rule, and never looks again: a battery that fires from 5 km away was not told of at all.
 //! The real Ka-52 has the receiver L-150 for that, which tells from where a radar comes and which one it is, the AH-1F and
-//! the AH-64 the AN/APR-39. How that sounds in their cockpits is not known here: two short signs when a radar has the
-//! helicopter, and the same sound all the time while a missile comes. It is the one of the warner of WCS, so a helicopter
-//! without a warner stays silent. In the Ka-52 RIS_VoiceAlarm speaks instead, and this only knows of the radars.
+//! the AH-64 the AN/APR-39. Here two short signs when a radar has the helicopter, and the same sound all the time while a
+//! missile comes. It is the one of the warner of WCS, so a helicopter without a warner stays silent. In the Ka-52 and the
+//! AH-64D RIS_VoiceAlarm speaks instead, and this only knows of the radars.
 class RIS_ThreatAlarm : Managed
 {
 	protected static const string WARNER = "WCS_Armament_MWSComponent";
@@ -58,9 +58,19 @@ class RIS_ThreatAlarm : Managed
 		if (!m_Warner)
 			return;
 
-		int field = RIS_WcsLink.FindField(m_Warner.Type(), SOUND);
+		m_sSound = GetSound(m_Warner);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the name of the sound the warner of WCS has for a missile
+	static string GetSound(notnull GenericComponent warner)
+	{
+		string sound;
+		int field = RIS_WcsLink.FindField(warner.Type(), SOUND);
 		if (field >= 0)
-			m_Warner.Type().GetVariableValue(m_Warner, field, m_sSound);
+			warner.Type().GetVariableValue(warner, field, sound);
+
+		return sound;
 	}
 
 	//------------------------------------------------------------------------------------------------

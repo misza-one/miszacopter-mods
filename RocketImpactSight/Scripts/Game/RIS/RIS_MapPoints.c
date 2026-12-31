@@ -265,12 +265,17 @@ class RIS_MapPoints
 
 			int place[2];
 			mark.GetWorldPos(place);
-			AddMark(mark, manager.GetMarkerConfig().GetMarkerEntryConfigByType(mark.GetType()), Vector(place[0], 0, place[1]));
+			RIS_MapPoint point = AddMark(mark, manager.GetMarkerConfig().GetMarkerEntryConfigByType(mark.GetType()), Vector(place[0], 0, place[1]));
+			if (mark.GetType() != SCR_EMapMarkerType.PLACED_CUSTOM || mark.GetFlags() == 0)
+				continue;
+
+			point.m_Vehicle = mark.GetFlags();
+			point.m_bIsHostile = RIS_TeamMarks.IsHostile(point.m_sImage);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void AddMark(notnull SCR_MapMarkerBase mark, SCR_MapMarkerEntryConfig config, vector position)
+	protected RIS_MapPoint AddMark(notnull SCR_MapMarkerBase mark, SCR_MapMarkerEntryConfig config, vector position)
 	{
 		RIS_MapPoint point = Add(RIS_EMapLayer.TEAM, position, COMMON, WHITE, mark.GetCustomText());
 		SCR_MapMarkerEntryPlaced placed = SCR_MapMarkerEntryPlaced.Cast(config);
@@ -279,25 +284,25 @@ class RIS_MapPoints
 			placed.GetIconEntry(mark.GetIconEntry(), point.m_sImages, point.m_sEdges, point.m_sImage);
 			point.m_vColor = ToVector(placed.GetColorEntry(mark.GetColorEntry()));
 			point.m_fTurn = mark.GetRotation();
-			return;
+			return point;
 		}
 
 		SCR_MapMarkerEntryMilitary military = SCR_MapMarkerEntryMilitary.Cast(config);
 		if (!military)
-			return;
+			return point;
 
 		// Both are in one number, as the paper map takes them out of it
 		SCR_MarkerMilitaryFactionEntry side = military.GetFactionEntry(mark.GetMarkerConfigID() % military.FACTION_DETERMINATOR);
 		SCR_MarkerMilitaryDimension dimension = military.GetDimensionEntry(mark.GetMarkerConfigID() * military.DIMENSION_DETERMINATOR);
 		if (!side || !dimension)
-			return;
+			return point;
 
 		point.m_iIdentity = side.GetFactionIdentity();
 		point.m_iDimension = dimension.GetDimension();
 		point.m_iIcons = mark.GetFlags();
 		point.m_Tint = side.GetColor();
 		if (!point.m_sText.IsEmpty())
-			return;
+			return point;
 
 		// Without a word of the player it says what kind of unit that is
 		foreach (SCR_MarkerMilitaryType type : military.GetMilitaryTypes())
@@ -305,9 +310,11 @@ class RIS_MapPoints
 			if (mark.GetFlags() & type.GetType())
 			{
 				point.m_sText = WidgetManager.Translate(type.GetTranslation());
-				return;
+				return point;
 			}
 		}
+
+		return point;
 	}
 
 	//------------------------------------------------------------------------------------------------

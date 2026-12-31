@@ -13,6 +13,11 @@ class RIS_ScreenView
 	protected static const float MARGIN = 1.03;
 	protected static const float DISTANCE = 0.42;
 
+	//! That distance in this helicopter, and degrees by which the eyes are higher than straight in front of the screens, where
+	//! the hand on the stick is in the way
+	protected float m_fDistance = DISTANCE;
+	protected float m_fAbove;
+
 	//! Degrees by which the player can turn their head to the sides, and up or down
 	protected static const float MOST_ASIDE = 70;
 	protected static const float MOST_UP = 50;
@@ -131,6 +136,16 @@ class RIS_ScreenView
 		{
 			screen.AddCorners(m_aCorners);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For a cockpit in which something is in the way
+	//! \param[in] distance metres from the eyes to the screens
+	//! \param[in] above degrees by which they are higher than straight in front
+	void SetPlace(float distance, float above)
+	{
+		m_fDistance = distance;
+		m_fAbove = above;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -312,7 +327,13 @@ class RIS_ScreenView
 		if (towards[2] > 0)
 			towards = -towards;
 
-		return (low + high) * 0.5 + towards * DISTANCE;
+		if (m_fAbove != 0)
+		{
+			vector up = (vector.Up - towards * towards[1]).Normalized();
+			towards = towards * Math.Cos(m_fAbove * Math.DEG2RAD) + up * Math.Sin(m_fAbove * Math.DEG2RAD);
+		}
+
+		return (low + high) * 0.5 + towards * m_fDistance;
 	}
 
 	//------------------------------------------------------------------------------------------------

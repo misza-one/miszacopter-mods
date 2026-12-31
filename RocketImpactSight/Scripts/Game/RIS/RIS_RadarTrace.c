@@ -5,6 +5,7 @@ class RIS_RadarTrace : Managed
 	IEntity m_Entity;
 	RplId m_Id;
 	bool m_bIsHelicopter;
+	RIS_ETargetKind m_eKind;
 	vector m_vPosition;
 
 	//! World time in seconds at which that was
@@ -29,6 +30,7 @@ class RIS_RadarTrace : Managed
 		m_Entity = contact.m_Entity;
 		m_Id = contact.m_Id;
 		m_bIsHelicopter = contact.m_bIsHelicopter;
+		m_eKind = contact.m_eKind;
 		m_vPosition = contact.m_vPosition;
 		m_fSeen = now - age;
 		m_fLooked = time - age;

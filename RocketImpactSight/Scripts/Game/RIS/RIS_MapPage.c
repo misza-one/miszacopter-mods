@@ -55,7 +55,10 @@ class RIS_MapPage : RIS_TargetPage
 	protected static const float OTHER_LETTER = 0.028;
 	protected static const float OTHER_SIDE = 0.026;
 
-	protected ref RIS_MapSheet m_Sheet;
+	//! How much larger than the page the picture of the map is, so that it can move with the helicopter between two of them
+	protected static const float LARGER = 1.08;
+
+	protected ref RIS_TurnedMap m_Sheet;
 	protected ref RIS_MapPoints m_Points = new RIS_MapPoints();
 	protected ref RIS_MapSymbols m_Symbols;
 	protected ref RIS_MapNames m_Names;
@@ -212,7 +215,7 @@ class RIS_MapPage : RIS_TargetPage
 
 	//------------------------------------------------------------------------------------------------
 	//! \param[in] part from 0 for the most ground to 1 for the least
-	void ZoomTo(float part)
+	override void ZoomTo(float part)
 	{
 		s_fZoom = Math.Clamp(part, 0, 1);
 	}
@@ -227,9 +230,9 @@ class RIS_MapPage : RIS_TargetPage
 	//------------------------------------------------------------------------------------------------
 	override void Attach(notnull Widget picture, float edge)
 	{
-		m_Sheet = new RIS_MapSheet();
-		if (!m_Sheet.Create(picture, LEFT_EDGE, edge + TOP_EDGE))
-			m_Sheet = null;
+		RTTextureWidget page = RTTextureWidget.Cast(picture);
+		if (!m_Sheet && page)
+			m_Sheet = new RIS_TurnedMap(page, LARGER, true, LEFT_EDGE, edge + TOP_EDGE);
 
 		m_Symbols = new RIS_MapSymbols(picture, LEFT_EDGE, TOP_EDGE, edge);
 		m_Names = new RIS_MapNames(picture, edge);
@@ -238,19 +241,33 @@ class RIS_MapPage : RIS_TargetPage
 	//------------------------------------------------------------------------------------------------
 	override void Detach()
 	{
-		m_Sheet = null;
+		if (m_Sheet)
+			m_Sheet.Hide();
+
 		m_Symbols = null;
 		m_Names = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
+	override void Update(notnull RIS_ScreenState state)
+	{
+		if (m_Sheet)
+			m_Sheet.Rebind();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override protected void Draw(notnull RIS_ScreenState state)
 	{
-		vector middle;
-		if (!m_Sheet || !m_Symbols || !m_Sheet.Prepare(RIS_MapPoints.IsShown(RIS_EMapLayer.NAMES)) || !m_Sheet.Show(state.m_Vehicle.GetOrigin(), GetGround(), middle))
+		SCR_MapEntity mapEntity = SCR_MapEntity.GetMapInstance();
+		if (!m_Sheet || !m_Symbols || !mapEntity)
 			return;
 
-		m_vMiddle = middle;
+		// The map ends at the edge of the world, so there the helicopter leaves the middle
+		float part = 1 - 2 * LEFT_EDGE;
+		m_vMiddle = mapEntity.RIS_GetSheet(state.m_Vehicle.GetOrigin(), GetGround(), GetGround() * (m_fHeight / m_fPixels - 2 * TOP_EDGE) / part);
+		if (!m_Sheet.Show(m_vMiddle, 0, GetGround() / part, 0.5, 1, state.m_fTime, RIS_MapPoints.IsShown(RIS_EMapLayer.NAMES)))
+			return;
+
 		float s = m_fPixels;
 		vector place = ToPicture(state.m_Vehicle.GetOrigin());
 		AddPoints(state);

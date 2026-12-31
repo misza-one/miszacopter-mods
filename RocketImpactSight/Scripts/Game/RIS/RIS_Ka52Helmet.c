@@ -9,13 +9,33 @@ class RIS_Ka52Helmet
 	protected static const string GUNNER = "m_GunnerSlot";
 
 	//! Its widgets lie in these, and these of them show the gunner's direction
-	protected static const ref array<string> GROUPS = {"HMDCanvas", "Instruments", "GunInstruments"};
-	protected static const ref array<string> CUES = {"OpticCue", "GunCue", "CueLeft", "CueRight", "CueUp", "CueDown"};
+	protected static const string GROUPS = "HMDCanvas|Instruments|GunInstruments";
+	protected static ref array<string> s_aGroups;
+	protected static const string CUES = "OpticCue|GunCue|CueLeft|CueRight|CueUp|CueDown";
+	protected static ref array<string> s_aCues;
 
 	protected GenericComponent m_Display;
 	protected Widget m_wRoot;
 	protected bool m_bInstruments = true;
 	protected bool m_bCues = true;
+
+	//------------------------------------------------------------------------------------------------
+	protected static array<string> GetGroups()
+	{
+		if (!s_aGroups)
+			s_aGroups = RIS_Table.Split(GROUPS);
+
+		return s_aGroups;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static array<string> GetCues()
+	{
+		if (!s_aCues)
+			s_aCues = RIS_Table.Split(CUES);
+
+		return s_aCues;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void RIS_Ka52Helmet(notnull IEntity vehicle)
@@ -85,7 +105,7 @@ class RIS_Ka52Helmet
 		m_wRoot = root;
 		m_bInstruments = instruments;
 		m_bCues = cues;
-		foreach (string group : GROUPS)
+		foreach (string group : GetGroups())
 		{
 			Widget parent = root.FindAnyWidget(group);
 			if (!parent)
@@ -95,9 +115,9 @@ class RIS_Ka52Helmet
 			while (child)
 			{
 				string name = child.GetName();
-				if (CUES.Contains(name))
+				if (GetCues().Contains(name))
 					child.SetOpacity(GetOpacity(cues));
-				else if (!GROUPS.Contains(name))
+				else if (!GetGroups().Contains(name))
 					child.SetOpacity(GetOpacity(instruments));
 
 				child = child.GetSibling();

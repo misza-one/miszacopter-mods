@@ -9,6 +9,9 @@ class RIS_ScreenPage : RIS_LinePicture
 	static const int RADAR = 5;
 	static const int CAMERA = 6;
 
+	//! One that only the AH-64D has
+	static const int WEAPONS = 7;
+
 	//! The pages in the order in which a key goes through them
 	protected static const ref array<int> ORDER = {NAVIGATION, SYSTEMS, DEFENCE, RADAR, CAMERA};
 
@@ -25,10 +28,10 @@ class RIS_ScreenPage : RIS_LinePicture
 	protected static const float NOTCH = 0.05;
 
 	//! The words at the upper buttons, and what the player reads there. Those without a hint do nothing in the game.
-	protected static const ref array<string> NAMES = {"nlT", "HBg", "OBO", "bKC", "bKO", "PlC", "OnC"};
-	protected static const ref array<string> HINTS = {
-		string.Empty, "Page: Map", "Page: Systems", string.Empty, "Page: Defence", "Page: Radar", "Page: Camera"
-	};
+	protected static const string NAMES = "nlT|HBg|OBO|bKC|bKO|PlC|OnC";
+	protected static ref array<string> s_aNames;
+	protected static const string HINTS = "|Page: Map|Page: Systems||Page: Defence|Page: Radar|Page: Camera";
+	protected static ref array<string> s_aHints;
 
 	protected static const vector WHITE = "215 225 215";
 	protected static const vector GREEN = "60 230 100";
@@ -66,10 +69,28 @@ class RIS_ScreenPage : RIS_LinePicture
 	protected float m_fPressed;
 
 	//------------------------------------------------------------------------------------------------
+	protected static array<string> GetNames()
+	{
+		if (!s_aNames)
+			s_aNames = RIS_Table.Split(NAMES);
+
+		return s_aNames;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static array<string> GetHints()
+	{
+		if (!s_aHints)
+			s_aHints = RIS_Table.Split(HINTS);
+
+		return s_aHints;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return what the player reads at an upper button, empty when it does nothing
 	static string GetPageHint(int button)
 	{
-		return HINTS[button];
+		return GetHints()[button];
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -101,6 +122,13 @@ class RIS_ScreenPage : RIS_LinePicture
 	//------------------------------------------------------------------------------------------------
 	//! \return number of the upper button that calls this page
 	int GetNumber()
+	{
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return number of the page this button calls on this page only, -1 for none
+	int GetCalledPage(int button)
 	{
 		return -1;
 	}
@@ -143,6 +171,10 @@ class RIS_ScreenPage : RIS_LinePicture
 	{
 		return false;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] part from 0 for the farthest to 1 for the nearest
+	void ZoomTo(float part);
 
 	//------------------------------------------------------------------------------------------------
 	//! \return true when the wheel changes something at this button or, with the number for that, over the picture
@@ -201,10 +233,10 @@ class RIS_ScreenPage : RIS_LinePicture
 		float bottom = m_fHeight - UPPER_EDGE * s;
 		AddLine({EDGE * s, UPPER_EDGE * s, s - EDGE * s, UPPER_EDGE * s, s - EDGE * s, bottom, EDGE * s, bottom}, WHITE, true);
 
-		foreach (int i, string name : NAMES)
+		foreach (int i, string name : GetNames())
 		{
 			vector color = WHITE;
-			if (HINTS[i].IsEmpty())
+			if (GetHints()[i].IsEmpty())
 				color = GREY;
 
 			// The way to the page that tells of missiles and radars, on every screen

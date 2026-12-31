@@ -184,12 +184,12 @@ class RIS_RadarPage : RIS_TargetPage
 		else if (range <= MIDDLE_RANGE)
 			step = MIDDLE_STEP;
 
-		AddArc(m_fX, m_fY, m_fReach, -RIS_Radar.SECTOR, RIS_Radar.SECTOR, DARK_GREEN);
+		AddArc(m_fX, m_fY, m_fReach, -m_Radar.GetSector(), m_Radar.GetSector(), DARK_GREEN);
 		int rings = Math.Floor(range / step);
 		for (int ring = 1; ring <= rings; ring++)
 		{
 			float part = ring * step / range;
-			AddArc(m_fX, m_fY, part * m_fReach, -RIS_Radar.SECTOR, RIS_Radar.SECTOR, DARK_GREEN);
+			AddArc(m_fX, m_fY, part * m_fReach, -m_Radar.GetSector(), m_Radar.GetSector(), DARK_GREEN);
 
 			// Half kilometres have no number, and that of the range stands above
 			int metres = ring * step;
@@ -197,13 +197,13 @@ class RIS_RadarPage : RIS_TargetPage
 				continue;
 
 			float x, y;
-			FindPlace(RIS_Radar.SECTOR, part, x, y);
+			FindPlace(m_Radar.GetSector(), part, x, y);
 			Write((metres / 1000).ToString(), x + LETTER * 0.3 * m_fPixels, y + SMALL_LETTER * 1.2 * m_fPixels, SMALL_LETTER, GREEN, -1);
 		}
 
-		AddRay(m_fX, m_fY, -RIS_Radar.SECTOR, 0, m_fReach, DARK_GREEN);
+		AddRay(m_fX, m_fY, -m_Radar.GetSector(), 0, m_fReach, DARK_GREEN);
 		AddRay(m_fX, m_fY, 0, 0, m_fReach, DARK_GREEN);
-		AddRay(m_fX, m_fY, RIS_Radar.SECTOR, 0, m_fReach, DARK_GREEN);
+		AddRay(m_fX, m_fY, m_Radar.GetSector(), 0, m_fReach, DARK_GREEN);
 		if (m_Radar.IsOn())
 			AddRay(m_fX, m_fY, m_Radar.GetBeam(), 0, m_fReach, GREEN);
 	}
@@ -273,7 +273,7 @@ class RIS_RadarPage : RIS_TargetPage
 		float distance;
 		float bearing = m_Radar.GetBearing(position, distance);
 		FindPlace(bearing, distance / m_Radar.GetRange(), x, y);
-		return distance <= m_Radar.GetRange() && Math.AbsFloat(bearing) <= RIS_Radar.SECTOR;
+		return distance <= m_Radar.GetRange() && Math.AbsFloat(bearing) <= m_Radar.GetSector();
 	}
 
 	//------------------------------------------------------------------------------------------------

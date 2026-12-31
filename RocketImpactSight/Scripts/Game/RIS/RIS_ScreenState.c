@@ -15,6 +15,9 @@ class RIS_ScreenState : Managed
 	string m_sWeapon;
 	string m_sFireMode;
 
+	//! All that the sight knows of it, null for a gunner and while there is no sight
+	RIS_SightState m_Selected;
+
 	//! Time of day
 	string m_sClock;
 

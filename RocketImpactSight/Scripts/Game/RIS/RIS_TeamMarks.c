@@ -58,6 +58,13 @@ class RIS_TeamMarks
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \param[in] image picture of a mark on the paper map
+	static bool IsHostile(string image)
+	{
+		return image == IMAGES[RIS_EMark.HOSTILE];
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool IsAllowed()
 	{
 		return m_bIsAllowed;

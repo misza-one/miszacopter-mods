@@ -12,7 +12,8 @@ class RIS_CameraPage : RIS_ScreenPage
 	protected static const int OBSERVE_BUTTON = 12;
 
 	//! The other words below the real picture, which do nothing in the game
-	protected static const ref array<string> IDLE = {"OncI", "CKAH", "CKlO", "", "", "", "TEXH"};
+	protected static const string IDLE = "OncI|CKAH|CKlO||||TEXH";
+	protected static ref array<string> s_aIdle;
 
 	//! Degrees from the lower to the upper edge of the picture, at the wide and at the narrow end of the zoom. In between
 	//! every part of the way magnifies as much as the others. And parts of the way in a second, as the lens needs its time.
@@ -28,7 +29,8 @@ class RIS_CameraPage : RIS_ScreenPage
 	protected static const float FLASH = 0.6;
 
 	//! Degrees at the marks of the scale for up and down, which are all equally far from each other
-	protected static const ref array<float> STEPS = {20, 10, 5, 0, -5, -10, -20, -40, -60, -80};
+	protected static const string STEPS = "20|10|5|0|-5|-10|-20|-40|-60|-80";
+	protected static ref array<float> s_aSteps;
 
 	// Sizes and places as parts of the width of the screen: the scale to the sides, the one for up and down, that for the
 	// pitch of the helicopter with the width of one degree, the frame in the middle and the gate in it
@@ -117,6 +119,24 @@ class RIS_CameraPage : RIS_ScreenPage
 	protected bool m_bShown;
 
 	//------------------------------------------------------------------------------------------------
+	protected static array<float> GetSteps()
+	{
+		if (!s_aSteps)
+			s_aSteps = RIS_Table.SplitFloats(STEPS);
+
+		return s_aSteps;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static array<string> GetIdle()
+	{
+		if (!s_aIdle)
+			s_aIdle = RIS_Table.Split(IDLE);
+
+		return s_aIdle;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void RIS_CameraPage(notnull IEntity vehicle)
 	{
 		m_Camera = new RIS_NoseCamera(vehicle);
@@ -146,7 +166,7 @@ class RIS_CameraPage : RIS_ScreenPage
 		}
 
 		if (button >= RIS_ScreenButtons.LOWER && button < RIS_ScreenButtons.LEFT)
-			return IDLE[button - RIS_ScreenButtons.LOWER];
+			return GetIdle()[button - RIS_ScreenButtons.LOWER];
 
 		return string.Empty;
 	}
@@ -375,7 +395,7 @@ class RIS_CameraPage : RIS_ScreenPage
 
 	//------------------------------------------------------------------------------------------------
 	//! \param[in] part from 0 for wide to 1 for narrow
-	void ZoomTo(float part)
+	override void ZoomTo(float part)
 	{
 		s_fZoom = Math.Clamp(part, 0, 1);
 	}
@@ -518,7 +538,7 @@ class RIS_CameraPage : RIS_ScreenPage
 	{
 		float s = m_fPixels;
 		float x = ELEVATION_X * s;
-		foreach (float angle : STEPS)
+		foreach (float angle : GetSteps())
 		{
 			float y = GetElevationPlace(angle);
 			AddEdged({x - 0.012 * s, y, x, y});
@@ -526,7 +546,7 @@ class RIS_CameraPage : RIS_ScreenPage
 				WriteEdged(Math.Round(angle).ToString(), x - 0.017 * s, y + NUMBER * 0.5 * s, NUMBER, GREEN, 1);
 		}
 
-		AddEdged({x, GetElevationPlace(STEPS[0]), x, GetElevationPlace(STEPS[STEPS.Count() - 1])});
+		AddEdged({x, GetElevationPlace(GetSteps()[0]), x, GetElevationPlace(GetSteps()[GetSteps().Count() - 1])});
 		int whole = Math.Round(m_Camera.m_fElevation);
 		float mark = GetElevationPlace(m_Camera.m_fElevation);
 		AddEdged({x - 0.02 * s, mark, x + 0.006 * s, mark});
@@ -537,13 +557,13 @@ class RIS_CameraPage : RIS_ScreenPage
 	//! Near the level of the nose the scale is wide, far below it is narrow
 	protected float GetElevationPlace(float angle)
 	{
-		int last = STEPS.Count() - 1;
+		int last = GetSteps().Count() - 1;
 		for (int i = 0; i < last; i++)
 		{
-			if (angle < STEPS[i + 1] && i + 1 < last)
+			if (angle < GetSteps()[i + 1] && i + 1 < last)
 				continue;
 
-			float part = Math.Clamp((STEPS[i] - angle) / (STEPS[i] - STEPS[i + 1]), 0, 1);
+			float part = Math.Clamp((GetSteps()[i] - angle) / (GetSteps()[i] - GetSteps()[i + 1]), 0, 1);
 			return m_fPixels * (ELEVATION_Y + (i + part) * ELEVATION_STEP);
 		}
 

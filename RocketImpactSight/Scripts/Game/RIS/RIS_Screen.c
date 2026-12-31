@@ -116,7 +116,7 @@ class RIS_Screen : Managed
 	{
 		m_bVisible = true;
 		if (!m_Buttons)
-			m_Buttons = RIS_ScreenButtons.Create(m_Part, m_vMiddle, m_vUp, this);
+			m_Buttons = RIS_ScreenButtons.Create(m_Part, m_vMiddle, m_vUp, this, m_Owner.CreateFrame());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -142,6 +142,13 @@ class RIS_Screen : Managed
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
 		vector place = workspace.ProjWorldToScreenNative(words, m_Part.GetWorld());
 		return place[2] > 0 && place[0] > 0 && place[1] > 0 && place[0] < workspace.GetWidth() && place[1] < workspace.GetHeight();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while the player has chosen to look at all of them
+	bool IsChosen()
+	{
+		return m_Owner.GetView().IsWanted();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -182,6 +189,17 @@ class RIS_Screen : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return number of the page this button calls now, -1 for none
+	protected int GetCalledPage(int button)
+	{
+		int called = m_Page.GetCalledPage(button);
+		if (called >= 0)
+			return called;
+
+		return m_Owner.GetCalledPage(button);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return what the player reads at a button in the frame, empty when it does nothing
 	string GetHint(int button)
 	{
@@ -191,13 +209,14 @@ class RIS_Screen : Managed
 		if (button == RIS_ScreenPage.BRIGHTNESS)
 			return "Screens: Brightness " + RIS_Brightness.GetScreenKnob().ToString();
 
-		if (button >= RIS_ScreenButtons.LOWER)
+		int called = GetCalledPage(button);
+		if (called < 0)
 			return m_Page.GetHint(button);
 
-		if (button == m_Page.GetNumber())
+		if (called == m_Page.GetNumber())
 			return string.Empty;
 
-		return RIS_ScreenPage.GetPageHint(button);
+		return m_Owner.GetPageHint(called);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -207,10 +226,11 @@ class RIS_Screen : Managed
 			return;
 
 		SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.TOGGLE_ON);
-		if (button >= RIS_ScreenButtons.LOWER)
+		int called = GetCalledPage(button);
+		if (called < 0)
 			m_Page.Press(button);
 		else
-			m_Owner.Show(this, button);
+			m_Owner.Show(this, called);
 
 		m_Page.ShowPressed(button);
 	}
@@ -222,7 +242,7 @@ class RIS_Screen : Managed
 		if (button == RIS_ScreenPage.BRIGHTNESS)
 			return m_bVisible;
 
-		return m_bVisible && button >= RIS_ScreenButtons.LOWER && m_Page.IsDial(button);
+		return m_bVisible && GetCalledPage(button) < 0 && m_Page.IsDial(button);
 	}
 
 	//------------------------------------------------------------------------------------------------

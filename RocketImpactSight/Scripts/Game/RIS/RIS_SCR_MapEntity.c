@@ -15,8 +15,9 @@ modded class SCR_MapEntity
 	//! Has to be called again whenever the player's own map was open in the meantime
 	//! \param[in] hasNames false to leave out the names of places and the small pictures
 	//! \param[in] larger how many times larger these are than on the paper map
+	//! \param[in] hasGrid false to leave out the lines of the grid. The player's own map sets them itself whenever it opens.
 	//! \return false when the map cannot be drawn now
-	bool RIS_Prepare(notnull CanvasWidget widget, bool hasNames = true, float larger = 1)
+	bool RIS_Prepare(notnull CanvasWidget widget, bool hasNames = true, float larger = 1, bool hasGrid = true)
 	{
 		if (m_bIsOpen)
 			return false;
@@ -47,7 +48,7 @@ modded class SCR_MapEntity
 		SetupDescriptorTypes(m_mRIS_Names.Get(key));
 		InitLayers(config);
 		widget.SetSizeInUnits(Vector(m_iMapSizeX, m_iMapSizeY, 0));
-		EnableGrid(true);
+		EnableGrid(hasGrid);
 		EnableVisualisation(true);
 
 		// The player's own map has to come back with the zoom and the place it had

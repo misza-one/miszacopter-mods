@@ -28,4 +28,8 @@ class RIS_MapPoint
 
 	vector m_vColor;
 	string m_sText;
+
+	//! The vehicle that the crew of another helicopter has marked, not valid for any other mark, and true when it is hostile to them
+	RplId m_Vehicle = RplId.Invalid();
+	bool m_bIsHostile;
 }

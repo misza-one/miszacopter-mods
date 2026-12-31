@@ -5,5 +5,8 @@ enum RIS_ERadarButton
 	TARGET,
 
 	//! Forget old targets without a mark, held: all old ones
-	CLEAR
+	CLEAR,
+
+	//! A single scan, or off when it is on. Held: on
+	SCAN
 }

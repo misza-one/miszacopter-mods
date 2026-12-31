@@ -22,22 +22,23 @@ class RIS_Radar : Managed
 	protected static const string CLEAR_ACTION = "RIS_ClearOld";
 	protected static const string MARK_CONTEXT = "RIS_MarkContext";
 
-	//! Degrees from the nose to either edge of the sector, and seconds for the way from edge to edge
-	static const float SECTOR = 60;
-	protected static const float SWEEP_TIME = 2;
-
 	//! Degrees added to the beam, so that nothing slips through between two frames
 	protected static const float BEAM = 0.5;
 
-	//! Metres to the edge of the picture. The knob and the wheel set anything between the least and the most in such steps,
-	//! the key goes from one of these to the next. The real one finds a tank at 12 km.
-	protected static const ref array<int> RANGES = {2000, 5000, 10000};
+	//! Metres to the edge of the picture. The knob and the wheel set anything between the least and the most of a helicopter in
+	//! such steps. No radar has less or more than these.
 	protected static const int LEAST_RANGE = 2000;
 	protected static const int MOST_RANGE = 10000;
 	protected static const int RANGE_STEP = 100;
 
 	//! Metres below which it finds nothing
 	protected static const float NEAREST = 50;
+
+	//! Where to look at the highest part of a vehicle, as a part of its height, and metres it can be above the middle. The box around
+	//! a dish or a rail that stands up is much higher than the thing itself. With three metres a battery and the helicopter come
+	//! into each other's sight at the same time.
+	protected static const float UPPER_EDGE = 0.85;
+	protected static const float HIGHEST_PART = 3;
 
 	//! As many as the real one can follow at a time
 	protected static const int MOST = 20;
@@ -86,9 +87,6 @@ class RIS_Radar : Managed
 	protected static const float LONGEST_FRAME = 0.1;
 	protected static const float LONGEST_PAUSE = 20;
 
-	//! The antenna, in the coordinates of the helicopter
-	protected static const vector ANTENNA = "0 1.2 4.5";
-
 	//! All vehicles there are, for all radars, and what else a radar shall find, like the launcher of a battery. On a server
 	//! without a player only the latter.
 	protected static ref array<IEntity> s_aVehicles = {};
@@ -98,18 +96,22 @@ class RIS_Radar : Managed
 
 	//! What the player has chosen last, for the next helicopter
 	protected static bool s_bOn;
-	protected static int s_iRange = 5000;
 
 	protected IEntity m_Vehicle;
 
 	//! Knows what the crew has chosen
 	protected SCR_HelicopterControllerComponent m_Crew;
 	protected ref RIS_Obstacles m_Obstacles;
-	//! The outer screens of the cockpit, which a destroyed helicopter loses
-	protected ref array<IEntity> m_aScreens;
+	protected ref RIS_RadarKind m_Kind;
+	//! What a destroyed helicopter loses, and its radar with it
+	protected ref array<IEntity> m_aParts;
 
 	//! What the player has pressed on the page of the radar
 	protected bool m_bNextAsked;
+
+	//! Where the player has looked from in the last frame, and the unit vector to where they have looked
+	protected vector m_vEye;
+	protected vector m_vLook;
 	protected bool m_bReleaseAsked;
 
 	//! What a button of a page does that the player holds down now, and for how many seconds, below zero while there is none
@@ -143,6 +145,9 @@ class RIS_Radar : Managed
 	protected ref RIS_CrewTarget m_GunnerTarget = new RIS_CrewTarget(RIS_ESeat.GUNNER);
 	protected RIS_CrewTarget m_Own;
 	protected RIS_CrewTarget m_Other;
+
+	//! What the crew has marked, a target keeps its place in the list as long as it has a mark (GetMarkNumber)
+	protected ref array<RplId> m_aNumbered = {};
 
 	//! Number of the last target, and of the one of the pilot that the gunner's key has already gone to
 	protected int m_iNumber;
@@ -187,16 +192,20 @@ class RIS_Radar : Managed
 	//! \return null for a helicopter without a radar
 	static RIS_Radar Create(notnull IEntity vehicle, notnull SCR_HelicopterControllerComponent crew)
 	{
-		array<IEntity> screens = RIS_Screen.FindParts(vehicle, RIS_Screens.OUTER_PARTS);
-		if (screens.IsEmpty())
+		array<IEntity> parts;
+		RIS_RadarKind kind = RIS_RadarKind.Find(vehicle, parts);
+		if (!kind)
 			return null;
 
 		RIS_Radar radar = new RIS_Radar();
 		radar.m_Vehicle = vehicle;
 		radar.m_Crew = crew;
 		radar.m_Obstacles = new RIS_Obstacles(vehicle.GetWorld(), vehicle);
-		radar.m_aScreens = screens;
-		radar.m_Gunner = RIS_GunnerCamera.Find(vehicle);
+		radar.m_Kind = kind;
+		radar.m_aParts = parts;
+		if (kind.HasGunner())
+			radar.m_Gunner = RIS_GunnerCamera.Find(vehicle);
+
 		radar.TakeSeat(RIS_ESeat.PILOT);
 		return radar;
 	}
@@ -255,6 +264,12 @@ class RIS_Radar : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool IsForGunner()
+	{
+		return m_Kind.HasGunner();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void SetPage(notnull RIS_CameraPage page)
 	{
 		m_Page = page;
@@ -280,7 +295,7 @@ class RIS_Radar : Managed
 		else
 			TakeSeat(RIS_ESeat.PILOT);
 
-		if (m_aScreens.Contains(null))
+		if (m_aParts.Contains(null))
 		{
 			m_Own.Clear();
 			m_Other.Clear();
@@ -292,17 +307,19 @@ class RIS_Radar : Managed
 
 		float passed = Math.Clamp(now - m_fUpdated, 0, LONGEST_FRAME);
 		m_fUpdated = now;
+		m_vEye = eye;
+		m_vLook = look;
 		m_fTime += passed;
 		UpdateSwitch(passed);
 		if (m_RangeKnob.Update())
-			SetRange(Math.Lerp(LEAST_RANGE, MOST_RANGE, m_RangeKnob.GetPart()));
+			SetRange(Math.Lerp(GetLeastRange(), GetMostRange(), m_RangeKnob.GetPart()));
 
 		ShareTargets();
 
 		// Whoever has switched it on, the beam begins at the edge, so that a single scan passes everything twice
 		if (IsOn() && !m_bWasLit)
 		{
-			m_fBeam = -SECTOR;
+			m_fBeam = -GetSector();
 			m_iWay = 1;
 		}
 
@@ -503,6 +520,14 @@ class RIS_Radar : Managed
 		m_fButtonHeld = -1;
 		if (m_eButton == RIS_ERadarButton.CLEAR)
 			ClearOld(isHeld);
+		else if (m_eButton == RIS_ERadarButton.SCAN && !HasAntenna())
+			SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.CLICK_FAIL);
+		else if (m_eButton == RIS_ERadarButton.SCAN && isHeld)
+			SwitchTo(true);
+		else if (m_eButton == RIS_ERadarButton.SCAN && IsOn())
+			SwitchTo(false);
+		else if (m_eButton == RIS_ERadarButton.SCAN)
+			Scan();
 		else if (isHeld)
 			AskRelease();
 		else
@@ -549,6 +574,32 @@ class RIS_Radar : Managed
 
 		m_aPassedTraces.Clear();
 		SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.TOGGLE_OFF);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the number of what the crew has marked, from 1 on. It stays the same when another one loses its mark.
+	int GetMarkNumber(RplId vehicle)
+	{
+		array<RplId> marked = m_Crew.RIS_GetMarked();
+		foreach (int i, RplId old : m_aNumbered)
+		{
+			if (!marked.Contains(old))
+				m_aNumbered[i] = RplId.Invalid();
+		}
+
+		foreach (RplId one : marked)
+		{
+			if (m_aNumbered.Contains(one))
+				continue;
+
+			int free = m_aNumbered.Find(RplId.Invalid());
+			if (free < 0)
+				m_aNumbered.Insert(one);
+			else
+				m_aNumbered[free] = one;
+		}
+
+		return m_aNumbered.Find(vehicle) + 1;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -635,16 +686,16 @@ class RIS_Radar : Managed
 
 		float distance;
 		float bearing = GetBearing(middle, distance);
-		if (!IsOn() || Math.AbsFloat(bearing) > SECTOR || distance < NEAREST || distance > GetRange())
+		if (!IsOn() || Math.AbsFloat(bearing) > GetSector() || distance < NEAREST || distance > GetRange())
 			return false;
 
-		return m_Obstacles.CanSee(m_Vehicle.CoordToParent(ANTENNA), entity, middle);
+		return Reaches(entity, middle);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	bool IsOn()
 	{
-		return m_Crew && m_Crew.RIS_IsRadarOn();
+		return m_Crew && m_Crew.RIS_IsRadarOn() && HasAntenna();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -744,10 +795,28 @@ class RIS_Radar : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return the same for the pages of the AH-64D
+	string GetSourceWord()
+	{
+		switch (m_Own.m_eSource)
+		{
+			case RIS_ETargetSource.CAMERA: return "VID";
+			case RIS_ETargetSource.GUNNER: return "TADS";
+			case RIS_ETargetSource.MAP: return "TSD";
+			case RIS_ETargetSource.MEMORY: return "MEM";
+		}
+
+		return "FCR";
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return true when somebody sits at the gunner's camera who is no player. What such a one aims at is no target of the
 	//! crew.
 	bool HasOwnGunner()
 	{
+		if (!m_Kind.HasGunner())
+			return true;
+
 		return m_Gunner && m_Gunner.IsManned() && !m_Gunner.IsMannedByPlayer();
 	}
 
@@ -786,17 +855,58 @@ class RIS_Radar : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \return metres to the edge of the picture
+	//! \return metres to the edge of the picture. Before anybody of the crew has switched the radar on or chosen a range there is
+	//! none (0), then the one it will begin with.
 	float GetRange()
 	{
-		return ClampRange(m_Crew.RIS_GetRadarRange());
+		int range = m_Crew.RIS_GetRadarRange();
+		if (range == 0)
+			range = m_Kind.GetLastRange();
+
+		return m_Kind.GetRange(ClampRange(range));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! \return 0 for the shortest range, 1 for the longest
 	float GetRangePart()
 	{
-		return (GetRange() - LEAST_RANGE) / (MOST_RANGE - LEAST_RANGE);
+		float least = GetLeastRange();
+		return (GetRange() - least) / (GetMostRange() - least);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return false for a helicopter without its antenna, or after it has lost that
+	bool HasAntenna()
+	{
+		return m_Vehicle && m_Kind.HasAntenna(m_Vehicle);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return metres, those the key goes through
+	array<int> GetRanges()
+	{
+		return m_Kind.GetRanges();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return metres
+	int GetLeastRange()
+	{
+		return m_Kind.GetRanges()[0];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return metres
+	int GetMostRange()
+	{
+		return m_Kind.GetRanges()[m_Kind.GetRanges().Count() - 1];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return degrees from the nose to either edge of the sector
+	float GetSector()
+	{
+		return m_Kind.GetSector();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -825,14 +935,14 @@ class RIS_Radar : Managed
 	void Scan()
 	{
 		if (IsOn())
-			s_iRange = m_Crew.RIS_GetRadarRange();
+			m_Kind.KeepRange(m_Crew.RIS_GetRadarRange());
 
 		// It does not count as switched on for the next helicopter
 		s_bOn = false;
 		m_iScan = 2;
-		m_fBeam = -SECTOR;
+		m_fBeam = -GetSector();
 		m_iWay = 1;
-		m_Crew.RIS_SwitchRadar(true, s_iRange);
+		m_Crew.RIS_SwitchRadar(true, m_Kind.GetLastRange());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -847,7 +957,7 @@ class RIS_Radar : Managed
 	{
 		m_iScan = 0;
 		if (IsOn())
-			s_iRange = m_Crew.RIS_GetRadarRange();
+			m_Kind.KeepRange(m_Crew.RIS_GetRadarRange());
 
 		s_bOn = isOn;
 		if (!isOn)
@@ -856,7 +966,7 @@ class RIS_Radar : Managed
 			HandOver(m_Other);
 		}
 
-		m_Crew.RIS_SwitchRadar(s_bOn, s_iRange);
+		m_Crew.RIS_SwitchRadar(s_bOn, m_Kind.GetLastRange());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -889,32 +999,39 @@ class RIS_Radar : Managed
 	//! \param[in] range metres to the edge of the picture
 	void SetRange(float range)
 	{
-		int wanted = ClampRange(range);
+		int wanted = m_Kind.GetRange(ClampRange(range));
 		if (wanted == m_Crew.RIS_GetRadarRange())
 			return;
 
-		s_iRange = wanted;
-		m_Crew.RIS_SwitchRadar(IsOn(), s_iRange);
+		m_Kind.KeepRange(wanted);
+		m_Crew.RIS_SwitchRadar(IsOn(), m_Kind.GetLastRange());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! After the longest range the shortest one, like the key
+	void NextRange()
+	{
+		SetRange(GetNextRange(Math.Round(GetRange())));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! \param[in] part 1 from the shortest range to the longest, -1 the other way
 	void ChangeRange(float part)
 	{
-		SetRange(GetRange() + part * (MOST_RANGE - LEAST_RANGE));
+		SetRange(GetRange() + part * (GetMostRange() - GetLeastRange()));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! \return the first range of the key that is longer than this one, after the longest the shortest one
-	protected static int GetNextRange(int range)
+	protected int GetNextRange(int range)
 	{
-		foreach (int next : RANGES)
+		foreach (int next : m_Kind.GetRanges())
 		{
 			if (next > range)
 				return next;
 		}
 
-		return RANGES[0];
+		return GetLeastRange();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -962,9 +1079,16 @@ class RIS_Radar : Managed
 	{
 		// A new helicopter begins like the last one, unless somebody uses its radar already
 		if (!m_bStarted && s_bOn && !IsOn())
-			m_Crew.RIS_SwitchRadar(true, s_iRange);
+			m_Crew.RIS_SwitchRadar(true, m_Kind.GetLastRange());
 
 		m_bStarted = true;
+		if (!HasAntenna())
+		{
+			m_SwitchKey.Reset();
+			m_ScanKey.Reset();
+			return;
+		}
+
 		m_SwitchKey.Update(passed);
 		m_ScanKey.Update(passed);
 		if (m_ScanKey.m_bTapped)
@@ -983,10 +1107,10 @@ class RIS_Radar : Managed
 			m_bWasOn = IsOn();
 			m_iWasRange = m_Crew.RIS_GetRadarRange();
 			if (m_bWasOn)
-				s_iRange = GetNextRange(m_iWasRange);
+				m_Kind.KeepRange(GetNextRange(m_iWasRange));
 
 			s_bOn = true;
-			m_Crew.RIS_SwitchRadar(s_bOn, s_iRange);
+			m_Crew.RIS_SwitchRadar(s_bOn, m_Kind.GetLastRange());
 			SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.TOGGLE_ON);
 		}
 		else if (m_SwitchKey.m_bHeld && m_bWasOn)
@@ -1008,7 +1132,7 @@ class RIS_Radar : Managed
 	protected void Sweep(float passed)
 	{
 		float left = m_fBeam;
-		m_fBeam = Math.Clamp(m_fBeam + m_iWay * passed * SECTOR * 2 / SWEEP_TIME, -SECTOR, SECTOR);
+		m_fBeam = Math.Clamp(m_fBeam + m_iWay * passed * GetSector() * 2 / m_Kind.GetSweepTime(), -GetSector(), GetSector());
 		float right = m_fBeam;
 		if (m_iWay < 0)
 		{
@@ -1016,7 +1140,7 @@ class RIS_Radar : Managed
 			left = m_fBeam;
 		}
 
-		bool isAtEdge = Math.AbsFloat(m_fBeam) >= SECTOR && m_fBeam * m_iWay > 0;
+		bool isAtEdge = Math.AbsFloat(m_fBeam) >= GetSector() && m_fBeam * m_iWay > 0;
 		if (isAtEdge)
 			m_iWay = -m_iWay;
 
@@ -1061,7 +1185,7 @@ class RIS_Radar : Managed
 			if (bearing < left - BEAM || bearing > right + BEAM || distance < NEAREST || distance > GetRange())
 				continue;
 
-			if (m_Obstacles.CanSee(m_Vehicle.CoordToParent(ANTENNA), trace.m_Entity, trace.m_vPosition))
+			if (m_Obstacles.CanSee(m_Vehicle.CoordToParent(m_Kind.GetAntenna()), trace.m_Entity, trace.m_vPosition))
 				m_Memory.Miss(trace, m_fTime);
 		}
 	}
@@ -1073,7 +1197,7 @@ class RIS_Radar : Managed
 			return;
 
 		vector middle = GetMiddle(vehicle);
-		if (!m_Obstacles.CanSee(m_Vehicle.CoordToParent(ANTENNA), vehicle, middle))
+		if (!Reaches(vehicle, middle))
 			return;
 
 		foreach (RIS_RadarContact contact : m_aContacts)
@@ -1268,8 +1392,8 @@ class RIS_Radar : Managed
 		// Behind leaves the radar can still help the camera
 		float distance;
 		float bearing = GetBearing(middle, distance);
-		bool isInside = IsOn() && Math.AbsFloat(bearing) <= SECTOR && distance <= MOST_RANGE;
-		if (isInside && m_Obstacles.CanSee(m_Vehicle.CoordToParent(ANTENNA), contact.m_Entity, middle))
+		bool isInside = IsOn() && Math.AbsFloat(bearing) <= GetSector() && distance <= GetMostRange();
+		if (isInside && Reaches(contact.m_Entity, middle))
 			contact.See(middle, m_fTime);
 
 		return m_fTime - contact.m_fSeen <= LOSE_TIME;
@@ -1566,6 +1690,43 @@ class RIS_Radar : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return what the key would take now, null when that is no vehicle the radar sees
+	RIS_RadarContact GetNext()
+	{
+		if (!IsOn())
+			return null;
+
+		bool isPlace;
+		bool isInside = m_Vehicle.VectorToLocal(m_vLook)[1] < LOOKS_INSIDE;
+		array<RIS_RadarContact> passed = m_aPassed;
+		RIS_RadarContact next;
+		if (m_fTime - m_fPicked <= PICK_PAUSE)
+		{
+			m_aPassed = {};
+			m_aPassed.Copy(passed);
+			m_aPassed.Insert(m_Own.m_Contact);
+			next = FindNext(m_vEye, m_vLook, isInside, isPlace);
+		}
+
+		// After the last one it begins again
+		if (!next)
+		{
+			m_aPassed = {m_Own.m_Contact};
+			next = FindNext(m_vEye, m_vLook, isInside, isPlace);
+		}
+
+		m_aPassed = passed;
+		return next;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return seconds since the radar has seen it
+	float GetAge(notnull RIS_RadarContact contact)
+	{
+		return m_fTime - contact.m_fSeen;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return false when the player has gone through all of them
 	protected bool TakeNext(vector eye, vector look, bool isOpen)
 	{
@@ -1633,7 +1794,7 @@ class RIS_Radar : Managed
 		{
 			float distance;
 			float bearing = GetBearing(contact.m_vPosition, distance);
-			bool isOutside = Math.AbsFloat(bearing) > SECTOR || distance > GetRange();
+			bool isOutside = Math.AbsFloat(bearing) > GetSector() || distance > GetRange();
 			if (!contact.m_Entity || isOutside && contact != m_Other.m_Contact || m_aPassed.Contains(contact))
 				continue;
 
@@ -1663,6 +1824,44 @@ class RIS_Radar : Managed
 		float unused;
 		float turn = Math.AbsFloat(GetBearing(position, unused) - GetBearing(m_Vehicle.GetOrigin() + look, unused));
 		return Math.Min(turn, 360 - turn);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Its middle or what stands highest on it: a radar that looks over a hill with its dish can be seen there as well
+	//! \return true when nothing hides both from the antenna
+	protected bool Reaches(notnull IEntity vehicle, vector middle)
+	{
+		vector antenna = m_Vehicle.CoordToParent(m_Kind.GetAntenna());
+		if (m_Obstacles.CanSee(antenna, vehicle, middle))
+			return true;
+
+		vector top = middle;
+		FindTop(vehicle, top);
+		top[1] = Math.Min(top[1], middle[1] + HIGHEST_PART);
+		return top[1] > middle[1] + 0.5 && m_Obstacles.CanSee(antenna, vehicle, top);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in,out] top the highest place found so far, a little below the upper edge of the part it belongs to
+	protected static void FindTop(notnull IEntity part, inout vector top)
+	{
+		if (part.GetVObject() && !ParticleEffectEntity.Cast(part))
+		{
+			vector low, high;
+			part.GetBounds(low, high);
+			vector place = (low + high) * 0.5;
+			place[1] = Math.Lerp(low[1], high[1], UPPER_EDGE);
+			place = part.CoordToParent(place);
+			if (place[1] > top[1])
+				top = place;
+		}
+
+		IEntity child = part.GetChildren();
+		while (child)
+		{
+			FindTop(child, top);
+			child = child.GetSibling();
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

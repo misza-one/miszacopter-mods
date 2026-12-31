@@ -1,0 +1,116 @@
+//! The line of sight as WCS shows it in the AH-64D: a glowing cross that is a part of the cockpit, always lit, and the
+//! same mark once more in its helmet display when the pilot has switched that on. Both go out while the sight draws its
+//! own one, so that there are never two and always one. Everything else in the helmet display of WCS stays.
+class RIS_Ah64Cross
+{
+	//! Part of the model name of the cross in the cockpit
+	protected static const string PART = "AH64D_Reticle";
+
+	//! The helmet display, and the mark in it
+	protected static const string DISPLAY = "WCS_AH64D_HMDManagerComponent";
+	protected static const string ROOT = "m_wRoot";
+	protected static const string MARK = "LOSReticle";
+
+	//! Milliseconds between two searches for the part, it can be missing or come later
+	protected static const int SEARCH_INTERVAL = 1000;
+
+	protected IEntity m_Vehicle;
+	protected IEntity m_Part;
+	protected GenericComponent m_Display;
+	protected Widget m_wRoot;
+	protected Widget m_wMark;
+	protected bool m_bHidden;
+	protected int m_iNextSearch;
+
+	//------------------------------------------------------------------------------------------------
+	void RIS_Ah64Cross(notnull IEntity vehicle)
+	{
+		m_Vehicle = vehicle;
+		typename type = DISPLAY.ToType();
+		if (type)
+			m_Display = GenericComponent.Cast(vehicle.FindComponent(type));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ~RIS_Ah64Cross()
+	{
+		Show();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Has to be called in every frame, because WCS makes a new helmet display whenever the pilot switches it on
+	void Hide()
+	{
+		m_bHidden = true;
+		FindPart();
+		if (IsThere(m_Part) && m_Part.GetFlags() & EntityFlags.VISIBLE)
+			m_Part.ClearFlags(EntityFlags.VISIBLE, false);
+
+		// WCS sets the mark visible itself, so it is made transparent
+		Widget root = GetRoot();
+		if (root != m_wRoot)
+		{
+			m_wRoot = root;
+			m_wMark = null;
+			if (root)
+				m_wMark = root.FindAnyWidget(MARK);
+		}
+
+		if (m_wMark && m_wMark.GetOpacity() > 0)
+			m_wMark.SetOpacity(0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Give both back. When the player leaves the game this is also called for a helicopter that is just being deleted.
+	void Show()
+	{
+		if (!m_bHidden)
+			return;
+
+		m_bHidden = false;
+		if (IsThere(m_Part))
+			m_Part.SetFlags(EntityFlags.VISIBLE, false);
+
+		if (m_wMark && GetRoot() == m_wRoot)
+			m_wMark.SetOpacity(1);
+
+		m_wRoot = null;
+		m_wMark = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return false also for one that is not empty yet, but only says "Entity is already deleted"
+	protected bool IsThere(IEntity entity)
+	{
+		return entity && !entity.IsDeleted();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FindPart()
+	{
+		int now = System.GetTickCount();
+		if (IsThere(m_Part) || !IsThere(m_Vehicle) || now < m_iNextSearch)
+			return;
+
+		m_Part = null;
+		m_iNextSearch = now + SEARCH_INTERVAL;
+		array<IEntity> parts = RIS_Screen.FindParts(m_Vehicle, {PART});
+		if (!parts.IsEmpty())
+			m_Part = parts[0];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return null while the helmet display of WCS is off
+	protected Widget GetRoot()
+	{
+		if (!m_Display || !IsThere(m_Vehicle))
+			return null;
+
+		Widget root;
+		int field = RIS_WcsLink.FindField(m_Display.Type(), ROOT);
+		if (field < 0 || !m_Display.Type().GetVariableValue(m_Display, field, root))
+			return null;
+
+		return root;
+	}
+}

@@ -69,8 +69,10 @@ class RIS_Ka52Display : RIS_GlassDisplay
 	protected static const float BANK_INNER = 2.25;
 	protected static const float BANK_OUTER = 2.88;
 	protected static const float BANK_SHORT = 2.58;
-	protected static const ref array<float> WING = {0.4, 0.83, 1, 1.17, 2};
-	protected static const ref array<float> WING_DEPTH = {0, 0, 0.2, 0, 0};
+	protected static const string WING = "0.4|0.83|1|1.17|2";
+	protected static ref array<float> s_aWing;
+	protected static const string WING_DEPTH = "0|0|0.2|0|0";
+	protected static ref array<float> s_aWingDepth;
 
 	// Climb: a number in a box, and a triangle above or below it
 	protected static const float CLIMB_LEFT = 3.05;
@@ -105,12 +107,16 @@ class RIS_Ka52Display : RIS_GlassDisplay
 	protected static const float SMALLEST_LEAD = 0.4;
 
 	//! Parts of the prefab names of what the pilot can fire, and their names in the letters of RIS_Strokes
-	protected static const ref array<string> WEAPONS = {"UPK23", "Rocket_S8", "9K39", "9M127", "9M120", "2A42"};
-	protected static const ref array<string> WEAPON_NAMES = {"ynK-23", "C-8", "iglA", "9K127", "9M120", "2A42"};
+	protected static const string WEAPONS = "UPK23|Rocket_S8|9K39|9M127|9M120|2A42";
+	protected static ref array<string> s_aWeapons;
+	protected static const string WEAPON_NAMES = "ynK-23|C-8|iglA|9K127|9M120|2A42";
+	protected static ref array<string> s_aWeaponNames;
 
 	//! The words for how many rockets one pull of the trigger fires, and the same in the letters of RIS_Strokes
-	protected static const ref array<string> MODES = {"КОР", "СР", "ДЛ"};
-	protected static const ref array<string> MODE_NAMES = {"KOP", "CP", "dl"};
+	protected static const string MODES = "КОР|СР|ДЛ";
+	protected static ref array<string> s_aModes;
+	protected static const string MODE_NAMES = "KOP|CP|dl";
+	protected static ref array<string> s_aModeNames;
 
 	// The two plates of the glass, one behind the other: how far their tops end below that of the frame, their
 	// widths as a part of it, how much light they and their edges take away, from 0 to 255, and metres
@@ -184,6 +190,60 @@ class RIS_Ka52Display : RIS_GlassDisplay
 	protected ref array<float> m_aEnds = {};
 	protected ref array<float> m_aEdges = {};
 	protected ref array<int> m_aTriangles = {};
+
+	//------------------------------------------------------------------------------------------------
+	protected static array<string> GetWeapons()
+	{
+		if (!s_aWeapons)
+			s_aWeapons = RIS_Table.Split(WEAPONS);
+
+		return s_aWeapons;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static array<string> GetWeaponNames()
+	{
+		if (!s_aWeaponNames)
+			s_aWeaponNames = RIS_Table.Split(WEAPON_NAMES);
+
+		return s_aWeaponNames;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static array<float> GetWing()
+	{
+		if (!s_aWing)
+			s_aWing = RIS_Table.SplitFloats(WING);
+
+		return s_aWing;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static array<float> GetWingDepth()
+	{
+		if (!s_aWingDepth)
+			s_aWingDepth = RIS_Table.SplitFloats(WING_DEPTH);
+
+		return s_aWingDepth;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static array<string> GetModes()
+	{
+		if (!s_aModes)
+			s_aModes = RIS_Table.Split(MODES);
+
+		return s_aModes;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static array<string> GetModeNames()
+	{
+		if (!s_aModeNames)
+			s_aModeNames = RIS_Table.Split(MODE_NAMES);
+
+		return s_aModeNames;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void RIS_Ka52Display(notnull IEntity vehicle)
@@ -649,10 +709,10 @@ class RIS_Ka52Display : RIS_GlassDisplay
 			rounds = state.m_Weapon.m_iRounds;
 		}
 
-		foreach (int i, string part : WEAPONS)
+		foreach (int i, string part : GetWeapons())
 		{
 			if (prefab.Contains(part))
-				return WEAPON_NAMES[i] + " " + rounds.ToString();
+				return GetWeaponNames()[i] + " " + rounds.ToString();
 		}
 
 		return string.Empty;
@@ -666,7 +726,7 @@ class RIS_Ka52Display : RIS_GlassDisplay
 		if (mode.IsEmpty())
 			return string.Empty;
 
-		return MODE_NAMES[MODES.Find(mode)] + " " + state.m_iShots.ToString();
+		return GetModeNames()[GetModes().Find(mode)] + " " + state.m_iShots.ToString();
 	}	//------------------------------------------------------------------------------------------------
 	protected void DrawClimb()
 	{
@@ -749,10 +809,10 @@ class RIS_Ka52Display : RIS_GlassDisplay
 		for (int side = -1; side <= 1; side += 2)
 		{
 			array<float> wing = {};
-			foreach (int i, float place : WING)
+			foreach (int i, float place : GetWing())
 			{
-				wing.Insert(place * side * right + WING_DEPTH[i] * up);
-				wing.Insert(place * side * up - WING_DEPTH[i] * right);
+				wing.Insert(place * side * right + GetWingDepth()[i] * up);
+				wing.Insert(place * side * up - GetWingDepth()[i] * right);
 			}
 
 			Connect(wing, false, m_aEnds);

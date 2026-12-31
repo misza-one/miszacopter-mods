@@ -81,6 +81,9 @@ class RIS_SightState
 	float m_fNetRange;
 	float m_fNetChanged = -NEWS;
 
+	//! True while the pilot has the screens of the cockpit straight before the eyes
+	bool m_bAtScreens;
+
 	//! What the helicopter itself does: hover on its own, and brake its wheels
 	bool m_bHovers;
 	bool m_bBrakes;

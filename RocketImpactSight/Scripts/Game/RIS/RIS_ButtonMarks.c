@@ -3,18 +3,17 @@ class RIS_ButtonMarksClass : GenericEntityClass
 }
 
 //! One switch for each button of a screen, only to be marked by the game while the player looks around. They are used
-//! through RIS_ScreenButtons. Their places in the prefab are those of RIS_ScreenButtons.GetMiddle.
+//! through RIS_ScreenButtons. Their places in the prefab are those of RIS_ScreenFrame.GetMiddle.
 class RIS_ButtonMarks : GenericEntity
 {
-	protected static const ResourceName PREFAB = "{6469A303B934B00D}Prefabs/RIS_ButtonMarks.et";
-
 	protected RIS_ScreenButtons m_Buttons;
 
 	//------------------------------------------------------------------------------------------------
 	//! \param[in] place middle and axes of the screen in the coordinates of the part
-	static RIS_ButtonMarks Create(notnull IEntity part, vector place[4], notnull RIS_ScreenButtons buttons)
+	//! \param[in] name prefab with their places
+	static RIS_ButtonMarks Create(notnull IEntity part, vector place[4], notnull RIS_ScreenButtons buttons, ResourceName name)
 	{
-		Resource prefab = Resource.Load(PREFAB);
+		Resource prefab = Resource.Load(name);
 		if (!prefab || !prefab.IsValid())
 			return null;
 

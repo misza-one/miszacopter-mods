@@ -501,12 +501,26 @@ modded class SCR_HelicopterControllerComponent
 			m_RIS_Screens = RIS_Screens.Create(vehicle, m_RIS_Radar);
 
 		if (!m_RIS_Voice && m_RIS_Screens)
-			m_RIS_Voice = RIS_VoiceAlarm.Create(vehicle, this, m_RIS_Screens.GetDefence());
+		{
+			RIS_VoiceAlarm voice = m_RIS_Screens.CreateVoice();
+			if (voice.Start(vehicle, this, m_RIS_Screens.GetDefence()))
+				m_RIS_Voice = voice;
+		}
 
 		if (isPilot && !m_RIS_Sight)
 			m_RIS_Sight = new RIS_ImpactSight(vehicle, this, m_RIS_Radar, m_RIS_Screens);
 		else if (!isPilot && !m_RIS_Station)
-			m_RIS_Station = new RIS_GunnerStation(vehicle, slot, m_RIS_Radar, m_RIS_Screens);
+		{
+			RIS_Screens screens;
+			if (m_RIS_Screens && m_RIS_Screens.IsForGunner())
+				screens = m_RIS_Screens;
+
+			RIS_Radar radar;
+			if (m_RIS_Radar && m_RIS_Radar.IsForGunner())
+				radar = m_RIS_Radar;
+
+			m_RIS_Station = new RIS_GunnerStation(vehicle, slot, radar, screens);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

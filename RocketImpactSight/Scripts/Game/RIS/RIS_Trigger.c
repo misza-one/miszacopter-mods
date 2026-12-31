@@ -25,6 +25,10 @@ class RIS_Trigger
 
 	protected static RIS_ETrigger s_eState = RIS_ETrigger.FREE;
 
+	//! When a button in the cockpit has switched the lock, in milliseconds, and for how long that is news to the sight
+	protected static int s_iAsked = -1;
+	protected static const int ASKED_TIME = 500;
+
 	protected string m_sFire = PILOT_FIRE;
 	protected string m_sHeld = PILOT_HELD;
 	protected string m_sContext = PILOT_CONTEXT;
@@ -102,12 +106,30 @@ class RIS_Trigger
 	{
 		InputManager input = GetGame().GetInputManager();
 		input.ActivateContext(SWITCH_CONTEXT);
-		if (!input.GetActionTriggered(SWITCH_ACTION))
+		bool isAsked = s_iAsked >= 0 && System.GetTickCount() - s_iAsked < ASKED_TIME;
+		s_iAsked = -1;
+		if (input.GetActionTriggered(SWITCH_ACTION))
+			s_bLocked = !s_bLocked;
+		else if (!isAsked)
 			return false;
 
-		s_bLocked = !s_bLocked;
 		m_bSpent = m_bHeld;
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The same as the key for the lock, for a button in the cockpit. It counts at once, also while there is nothing to hold back.
+	static void SwitchLock()
+	{
+		s_bLocked = !s_bLocked;
+		s_iAsked = System.GetTickCount();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return what the player has chosen, also while there is nothing to hold back
+	static bool IsLockChosen()
+	{
+		return s_bLocked;
 	}
 
 	//------------------------------------------------------------------------------------------------

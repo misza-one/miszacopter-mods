@@ -1,13 +1,15 @@
 //! The helmet display of the AH-64D. Its symbols appear in front of the pilot's eye, wherever the pilot
-//! looks, but only with a pilot's helmet on. The rocket steering cursor of the real helicopter, a tall I, lies
-//! where the rockets hit: whole while the weapon may fire, broken while the fire lock holds it back.
+//! looks, but only with a pilot's helmet on. The cross in the middle is the line of sight, that is where the helmet
+//! points. The rocket steering cursor of the real helicopter, a tall I, lies where the rockets hit: whole while the
+//! weapon may fire, broken while the fire lock holds it back.
 class RIS_Ah64Display : RIS_Display
 {
 	//! Every helicopter with this part has a helmet display
 	protected static const string HELMET_DISPLAY = "WCS_AH64D_HMDManagerComponent";
 
 	//! Parts of the prefab names of helmets that can carry the display
-	protected static const ref array<string> HELMETS = {"SPH4", "SPH_4", "HGU56", "HGU_56", "IHADSS"};
+	protected static const string HELMETS = "SPH4|SPH_4|HGU56|HGU_56|IHADSS";
+	protected static ref array<string> s_aHelmets;
 	protected static const string MISSING = "Pilot helmet required for the sight";
 
 	//! Milliseconds between two looks at the helmet
@@ -16,7 +18,9 @@ class RIS_Ah64Display : RIS_Display
 	//! Seconds a flashing symbol takes to go out and come back
 	protected static const float FLASH = 0.3;
 
-	// Sizes in pixels on a 1080p screen
+	// Sizes in pixels on a 1080p screen. The arms of the line of sight are longer than those of the cursor of a gun.
+	protected static const float SIGHT_GAP = 11;
+	protected static const float SIGHT_ARM = 38;
 	protected static const float CURSOR_HALF_HEIGHT = 34;
 	protected static const float CURSOR_HALF_WIDTH = 13;
 	protected static const float CURSOR_GAP = 7;
@@ -52,6 +56,7 @@ class RIS_Ah64Display : RIS_Display
 	protected bool m_bHelmet;
 	protected float m_fLight = 1;
 	protected int m_iNextLook;
+	protected ref RIS_Ah64Cross m_Cross;
 	protected CanvasWidget m_wCanvas;
 	protected ref array<ref CanvasWidgetCommand> m_aCommands = {};
 	protected bool m_bVisible;
@@ -60,11 +65,23 @@ class RIS_Ah64Display : RIS_Display
 	protected float m_fScale;
 
 	//------------------------------------------------------------------------------------------------
+	protected static array<string> GetHelmets()
+	{
+		if (!s_aHelmets)
+			s_aHelmets = RIS_Table.Split(HELMETS);
+
+		return s_aHelmets;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void RIS_Ah64Display(notnull IEntity vehicle)
 	{
 		typename type = HELMET_DISPLAY.ToType();
 		if (type)
 			m_bFitted = vehicle.FindComponent(type) != null;
+
+		if (m_bFitted)
+			m_Cross = new RIS_Ah64Cross(vehicle);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -106,7 +123,7 @@ class RIS_Ah64Display : RIS_Display
 		BaseContainer prefab = helmet.GetPrefabData().GetPrefab();
 		while (prefab)
 		{
-			foreach (string name : HELMETS)
+			foreach (string name : GetHelmets())
 			{
 				if (prefab.GetResourceName().Contains(name))
 				{
@@ -137,13 +154,13 @@ class RIS_Ah64Display : RIS_Display
 	override void Show(vector eye, notnull RIS_SightState state)
 	{
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
-		if (!state.m_Weapon || !workspace || !CreateCanvas(workspace))
+		if (!workspace || !CreateCanvas(workspace))
 		{
 			Hide();
 			return;
 		}
 
-		BaseWorld world = m_Vehicle.GetWorld();
+		m_Cross.Hide();
 		m_fWidth = workspace.GetWidth();
 		m_fHeight = workspace.GetHeight();
 		m_fScale = m_fHeight / 1080;
@@ -151,7 +168,32 @@ class RIS_Ah64Display : RIS_Display
 		m_fLight = Math.Max(state.m_fLight, SMALLEST_LIGHT);
 		m_aCommands.Clear();
 
-		RIS_FlightResult result = state.m_Result;
+		// Straight before the screens it would only lie between them
+		if (!state.m_bAtScreens)
+			AddCross(Vector(m_fWidth * 0.5, m_fHeight * 0.5, 0), SIGHT_GAP, SIGHT_ARM);
+
+		if (state.m_Weapon)
+		{
+			AddAim(workspace, state);
+			AddWords(eye, state);
+		}
+
+		if (state.IsKnobNews())
+			AddWord("BRT " + state.m_iKnob.ToString(), KNOB_HEIGHT);
+
+		m_wCanvas.SetDrawCommands(m_aCommands);
+		if (!m_bVisible)
+		{
+			m_bVisible = true;
+			m_wCanvas.SetVisible(true);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The target, where to aim, and where the shots go now
+	protected void AddAim(notnull WorkspaceWidget workspace, notnull RIS_SightState state)
+	{
+		BaseWorld world = m_Vehicle.GetWorld();
 		RIS_FireCue cue = state.m_Cue;
 		vector target, screen;
 		if (cue)
@@ -170,18 +212,22 @@ class RIS_Ah64Display : RIS_Display
 			}
 		}
 
-		if (Project(workspace, world, result.m_vImpact, screen))
-		{
-			bool mayFire = !state.m_bLocked || (cue && cue.m_bOnTarget);
-			if (state.m_Weapon.m_Params.IsShell())
-				AddGunCursor(screen, mayFire);
-			else
-				AddRocketCursor(screen, mayFire);
-		}
+		if (!Project(workspace, world, state.m_Result.m_vImpact, screen))
+			return;
 
+		bool mayFire = !state.m_bLocked || (cue && cue.m_bOnTarget);
+		if (state.m_Weapon.m_Params.IsShell())
+			AddGunCursor(screen, mayFire);
+		else
+			AddRocketCursor(screen, mayFire);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddWords(vector eye, notnull RIS_SightState state)
+	{
 		// The real one puts an A in front of a distance that it works out by itself
-		if (result.m_bHit)
-			AddWord("A" + (vector.DistanceXZ(eye, result.m_vImpact) * 0.001).ToString(-1, 1), RANGE_HEIGHT);
+		if (state.m_Result.m_bHit)
+			AddWord("A" + (vector.DistanceXZ(eye, state.m_Result.m_vImpact) * 0.001).ToString(-1, 1), RANGE_HEIGHT);
 
 		bool flash = Math.Mod(state.m_fTime, FLASH) < FLASH * 0.5;
 		if (state.IsOverridden())
@@ -197,7 +243,7 @@ class RIS_Ah64Display : RIS_Display
 
 			AddWord(word, WORD_HEIGHT);
 		}
-		else if (cue && cue.m_bFire)
+		else if (state.m_Cue && state.m_Cue.m_bFire)
 		{
 			AddWord("FIRE", WORD_HEIGHT);
 		}
@@ -205,21 +251,14 @@ class RIS_Ah64Display : RIS_Display
 		{
 			AddWord("LOCK", WORD_HEIGHT);
 		}
-
-		if (state.IsKnobNews())
-			AddWord("BRT " + state.m_iKnob.ToString(), KNOB_HEIGHT);
-
-		m_wCanvas.SetDrawCommands(m_aCommands);
-		if (!m_bVisible)
-		{
-			m_bVisible = true;
-			m_wCanvas.SetVisible(true);
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override void Hide()
 	{
+		if (m_Cross)
+			m_Cross.Show();
+
 		if (!m_bVisible)
 			return;
 
@@ -255,10 +294,17 @@ class RIS_Ah64Display : RIS_Display
 		if (!isWhole)
 			inner = (GUN_GAP + GUN_ARM) * 0.5;
 
-		AddStroke(screen, inner, 0, GUN_ARM, 0);
-		AddStroke(screen, -inner, 0, -GUN_ARM, 0);
-		AddStroke(screen, 0, inner, 0, GUN_ARM);
-		AddStroke(screen, 0, -inner, 0, -GUN_ARM);
+		AddCross(screen, inner, GUN_ARM);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] inner,outer where each of the four arms begins and ends, in pixels on a 1080p screen
+	protected void AddCross(vector screen, float inner, float outer)
+	{
+		AddStroke(screen, inner, 0, outer, 0);
+		AddStroke(screen, -inner, 0, -outer, 0);
+		AddStroke(screen, 0, inner, 0, outer);
+		AddStroke(screen, 0, -inner, 0, -outer);
 	}
 
 	//------------------------------------------------------------------------------------------------
