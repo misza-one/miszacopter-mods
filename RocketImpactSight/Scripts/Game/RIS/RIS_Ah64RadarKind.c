@@ -70,6 +70,24 @@ class RIS_Ah64RadarKind : RIS_RadarKind
 	}
 
 	//------------------------------------------------------------------------------------------------
+	override vector GetCameraWindow(notnull IEntity vehicle)
+	{
+		return RIS_TadsCamera.GetPlaceOf(vehicle);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool IsInCameraReach(notnull IEntity vehicle, vector position)
+	{
+		return RIS_TadsCamera.IsInSight(vehicle, RIS_TadsCamera.GetPlaceOf(vehicle), position);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool IsCameraShared()
+	{
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override RIS_GunnerSight CreateGunnerSight()
 	{
 		return new RIS_TadsSight();

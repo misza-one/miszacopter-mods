@@ -36,6 +36,19 @@ class RIS_TsdPage : RIS_Ah64Page
 	protected static const float NUMBER_WIDE = 0.066;
 	protected static const float NUMBER_HIGH = 0.034;
 
+	//! The point to fly to: radius of its ring, how far from that or from the symbol of the map around it the number stands, and half the
+	//! width of that, all as this page counts, that is in thousandth parts. Within so many metres it is the place of such a symbol.
+	protected static const float POINT_RING = 9;
+	protected static const float POINT_GAP = 7;
+	protected static const float POINT_NUMBER = 18;
+	protected static const float SAME_PLACE = 30;
+
+	//! Between which parts of the page the way to it is drawn, the words around the map stay free
+	protected static const float WAY_LEFT = 0.08;
+	protected static const float WAY_RIGHT = 0.92;
+	protected static const float WAY_TOP = 0.1;
+	protected static const float WAY_BOTTOM = 0.9;
+
 	//! Seconds over which the use of fuel is measured
 	protected static const float FUEL_TIME = 15;
 
@@ -348,6 +361,7 @@ class RIS_TsdPage : RIS_Ah64Page
 		m_Names.Begin(NAME * m_fPixels, NAMES_LIGHT * m_fLight);
 		array<vector> taken = {};
 		taken.Copy(GetFree());
+		DrawFlyPoint(state, taken);
 		DrawTargets(state, taken);
 		array<ref RIS_MapPoint> points = m_Points.Get(state.m_Vehicle, state.m_fTime);
 		foreach (RIS_MapPoint point : points)
@@ -384,6 +398,85 @@ class RIS_TsdPage : RIS_Ah64Page
 		x = 0.5 + right * m_fCosinus + below * m_fSinus;
 		y = DOWN + below * m_fCosinus - right * m_fSinus;
 		return x > 0.05 && x < 0.95 && y > 0.1 && y < 0.9;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Where the crew flies to, a ring with a dot and its number, and the straight way there from where they have chosen it. As in the
+	//! real one that way stays where it is when the helicopter leaves it.
+	//! \param[inout] taken places the names leave free, see FREE
+	protected void DrawFlyPoint(notnull RIS_ScreenState state, notnull array<vector> taken)
+	{
+		vector place, from;
+		int number;
+		SCR_HelicopterControllerComponent crew = GetCrew(state);
+		if (crew)
+			number = crew.RIS_GetPoint(place, from);
+
+		if (number == 0)
+			return;
+
+		float x, y, fromX, fromY;
+		bool isShown = FindOnPage(place, x, y);
+		FindOnPage(from, fromX, fromY);
+
+		// The line ends at the ring
+		float length = Math.Sqrt((x - fromX) * (x - fromX) + (y - fromY) * (y - fromY));
+		if (length > POINT_RING * 0.002)
+		{
+			float part = 1 - POINT_RING * 0.001 / length;
+			DrawPiece(fromX, fromY, fromX + (x - fromX) * part, fromY + (y - fromY) * part);
+		}
+
+		if (!isShown)
+			return;
+
+		// A task stands to the right of its place, so the number goes to the left then
+		float room = POINT_RING;
+		int side = 1;
+		foreach (RIS_MapPoint point : m_Points.Get(state.m_Vehicle, state.m_fTime))
+		{
+			if (vector.DistanceXZ(point.m_vPosition, place) > SAME_PLACE)
+				continue;
+
+			if (point.m_eLayer == RIS_EMapLayer.TASKS)
+				side = -1;
+			else
+				room = Math.Max(room, point.m_fSize * 500);
+		}
+
+		Circle(x * 1000, y * 1000, POINT_RING, BRIGHT);
+		Circle(x * 1000, y * 1000, 2.5, BRIGHT, 0, 0, 360, true);
+		Text(number.ToString(2), x * 1000 + (room + POINT_GAP) * side, y * 1000, MIDDLE, BRIGHT, -side, 4);
+		taken.Insert(Vector(x + (room + POINT_GAP + POINT_NUMBER) * side * 0.001, y, POINT_NUMBER * 0.001));
+		taken.Insert(Vector(x, y, POINT_RING * 0.001));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only what lies between the words at the edges of the page, all in parts of it
+	protected void DrawPiece(float fromX, float fromY, float toX, float toY)
+	{
+		float begin = 0;
+		float end = 1;
+		if (!Cut(fromX, toX - fromX, WAY_LEFT, WAY_RIGHT, begin, end) || !Cut(fromY, toY - fromY, WAY_TOP, WAY_BOTTOM, begin, end))
+			return;
+
+		Stroke({(fromX + (toX - fromX) * begin) * 1000, (fromY + (toY - fromY) * begin) * 1000, (fromX + (toX - fromX) * end) * 1000, (fromY + (toY - fromY) * end) * 1000}, BRIGHT);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] from,way where a line begins and how far it goes, along one side of the page
+	//! \param[inout] begin,end parts of the line that are left
+	//! \return false when nothing is left
+	protected bool Cut(float from, float way, float least, float most, inout float begin, inout float end)
+	{
+		if (Math.AbsFloat(way) < 0.0001)
+			return from > least && from < most && begin < end;
+
+		float one = (least - from) / way;
+		float other = (most - from) / way;
+		begin = Math.Max(begin, Math.Min(one, other));
+		end = Math.Min(end, Math.Max(one, other));
+		return begin < end;
 	}
 
 	//------------------------------------------------------------------------------------------------

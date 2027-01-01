@@ -67,6 +67,27 @@ class RIS_RadarKind : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return where the camera for the screens stands in the world
+	vector GetCameraWindow(notnull IEntity vehicle)
+	{
+		return RIS_NoseCamera.GetWindow(vehicle);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true when that camera can turn to a place and is near enough
+	bool IsInCameraReach(notnull IEntity vehicle, vector position)
+	{
+		return RIS_NoseCamera.IsInReach(vehicle, position);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true when that camera is the one of the gunner, so that it looks where the gunner does while somebody sits there
+	bool IsCameraShared()
+	{
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return what draws into the picture of the gunner's camera
 	RIS_GunnerSight CreateGunnerSight()
 	{

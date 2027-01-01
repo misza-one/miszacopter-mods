@@ -614,10 +614,14 @@ class RIS_ImpactSight : RIS_FrameUser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \return true while a menu or the map is open
+	//! \return true while a menu or the map is open, or the screen gets dark because the player is dead or unconscious
 	static bool IsViewCovered()
 	{
 		if (GetGame().GetMenuManager().IsAnyMenuOpen())
+			return true;
+
+		ChimeraCharacter player = ChimeraCharacter.Cast(SCR_PlayerController.GetLocalControlledEntity());
+		if (player && player.GetCharacterController() && player.GetCharacterController().GetLifeState() != ECharacterLifeState.ALIVE)
 			return true;
 
 		SCR_MapEntity mapEntity = SCR_MapEntity.GetMapInstance();

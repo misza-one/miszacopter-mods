@@ -1033,7 +1033,7 @@ class RIS_Radar : Managed
 		{
 			m_Crew.RIS_TakeRadarTarget(target.m_eSeat, id, RIS_ETargetSource.GUNNER);
 		}
-		else if (target == m_Own && m_Page && m_Page.IsOnTarget() && m_Obstacles.CanWatch(RIS_NoseCamera.GetWindow(m_Vehicle), entity))
+		else if (target == m_Own && m_Page && m_Page.IsOnTarget() && m_Obstacles.CanWatch(m_Kind.GetCameraWindow(m_Vehicle), entity))
 		{
 			target.m_fWatched = m_fTime;
 			m_Crew.RIS_TakeRadarTarget(target.m_eSeat, id, RIS_ETargetSource.CAMERA);
@@ -1459,10 +1459,14 @@ class RIS_Radar : Managed
 		if (target.m_eSource == RIS_ETargetSource.GUNNER)
 			return m_Gunner && m_Gunner.GetLocked() == contact.m_Entity;
 
-		if (target.m_eSource != RIS_ETargetSource.CAMERA || !RIS_NoseCamera.IsInReach(m_Vehicle, middle))
+		if (target.m_eSource != RIS_ETargetSource.CAMERA || !m_Kind.IsInCameraReach(m_Vehicle, middle))
 			return false;
 
-		if (!m_Obstacles.CanWatch(RIS_NoseCamera.GetWindow(m_Vehicle), contact.m_Entity))
+		// A camera that belongs to the gunner only sees what the gunner looks at
+		if (m_Kind.IsCameraShared() && m_Gunner && m_Gunner.IsManned() && m_Gunner.GetLocked() != contact.m_Entity)
+			return false;
+
+		if (!m_Obstacles.CanWatch(m_Kind.GetCameraWindow(m_Vehicle), contact.m_Entity))
 			return false;
 
 		target.m_fWatched = m_fTime;

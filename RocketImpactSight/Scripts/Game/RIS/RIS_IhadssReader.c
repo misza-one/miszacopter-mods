@@ -21,8 +21,12 @@ class RIS_IhadssReader
 	protected static const float PUSH_AVERAGE = 1;
 	protected static const float PUSH_SLACK = 0.1;
 
-	//! Knots over the ground from which on there is a flight path
+	//! Knots over the ground from which on there is a flight path, and from which on it is told when the helicopter is at its point
 	protected static const float LEAST_PATH = 5;
+	protected static const float LEAST_TIME = 15;
+
+	//! Seconds from which on that time is given in hours and minutes instead of minutes and seconds
+	protected static const int LONG_TIME = 300;
 
 	//! What lies on the world stays so many pixels of a 1080p screen away from its edge
 	protected static const float EDGE = 80;
@@ -68,6 +72,10 @@ class RIS_IhadssReader
 	protected float m_fHalfWidth;
 	protected float m_fFocus = 1;
 
+	//! Knows the point to fly to, and where that is, only valid while there is one
+	protected SCR_HelicopterControllerComponent m_Crew;
+	protected vector m_vPoint;
+
 	//! To see that rockets have left: how many there were, and when the last one of them comes down
 	protected ResourceName m_sWas;
 	protected int m_iWas;
@@ -77,6 +85,7 @@ class RIS_IhadssReader
 	void RIS_IhadssReader(notnull IEntity vehicle)
 	{
 		m_Vehicle = vehicle;
+		m_Crew = SCR_HelicopterControllerComponent.Cast(vehicle.FindComponent(SCR_HelicopterControllerComponent));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -86,6 +95,7 @@ class RIS_IhadssReader
 	{
 		m_Data.m_bLineOfSight = true;
 		ReadFlight(state);
+		ReadPoint(eye);
 		ReadCrew();
 		ReadWords(eye, state);
 	}
@@ -104,6 +114,7 @@ class RIS_IhadssReader
 		float down = NOSE_DOWN * Math.DEG2RAD;
 		m_Data.m_bNose = See(camera, camera[3] + m_Vehicle.VectorToParent(Vector(0, -Math.Sin(down), Math.Cos(down))) * FAR, m_Data.m_vNose);
 		m_Data.m_bPath = m_vVelocity.Length() * KNOTS >= LEAST_PATH && See(camera, camera[3] + m_vVelocity.Normalized() * FAR, m_Data.m_vPath);
+		m_Data.m_bPointInView = !m_Data.m_sPoint.IsEmpty() && See(camera, m_vPoint, m_Data.m_vPoint);
 		ReadAim(camera, state);
 		ReadSeeker(camera, state.m_Seeker);
 	}
@@ -177,6 +188,44 @@ class RIS_IhadssReader
 		m_Data.m_bBegan = hovers;
 		m_Data.m_fBeganRight = m_Flight.m_fHoverRight * FEET;
 		m_Data.m_fBeganAhead = m_Flight.m_fHoverAhead * FEET;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Has to be called after ReadFlight. The arrowhead below the heading belongs to the automatic hover while that is on.
+	protected void ReadPoint(vector eye)
+	{
+		m_Data.m_sPoint = string.Empty;
+		m_Data.m_sPointTime = string.Empty;
+		vector from;
+		int number;
+		if (m_Crew)
+			number = m_Crew.RIS_GetPoint(m_vPoint, from);
+
+		if (number == 0)
+			return;
+
+		m_Data.m_sPoint = "W" + number.ToString(2);
+		vector way = m_vPoint - eye;
+		m_Data.m_sPointRange = RIS_PointChooser.GetNews(number);
+		if (m_Data.m_sPointRange.IsEmpty())
+			m_Data.m_sPointRange = GetKilometres(way.Length()) + "KM";
+
+		if (!m_Data.m_bHolds)
+		{
+			m_Data.m_bWanted = true;
+			m_Data.m_fWanted = way.ToYaw();
+		}
+
+		float knots = Math.AbsFloat(m_Flight.m_fGroundSpeed) * KMH_TO_KNOTS;
+		if (knots < LEAST_TIME)
+			return;
+
+		int time = Math.Round(way.Length() * KNOTS / knots);
+		if (time >= LONG_TIME)
+			time = Math.Round(time / 60.0);
+
+		int rest = time % 60;
+		m_Data.m_sPointTime = string.Format("%1:%2", (time - rest) / 60, rest.ToString(2));
 	}
 
 	//------------------------------------------------------------------------------------------------

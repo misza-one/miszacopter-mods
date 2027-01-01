@@ -70,6 +70,21 @@ modded class SCR_HelicopterControllerComponent
 	[RplProp()]
 	protected RIS_ETargetSource m_eRIS_GunnerSource;
 
+	//! The places on the map the crew has chosen to fly to, the first is W01 for them. Which of them it flies to now, 0 without one,
+	//! and where the helicopter was when that was chosen.
+	[RplProp()]
+	protected ref array<vector> m_aRIS_Points = {};
+
+	[RplProp()]
+	protected int m_iRIS_Point;
+
+	[RplProp()]
+	protected vector m_vRIS_PointFrom;
+
+	//! So many places have a number, and places within so many metres are the same
+	protected static const int RIS_MOST_POINTS = 99;
+	protected static const float RIS_SAME_POINT = 30;
+
 	//! Changes while somebody of the crew fires flares by hand
 	[RplProp()]
 	protected int m_iRIS_HandFlares;
@@ -102,6 +117,87 @@ modded class SCR_HelicopterControllerComponent
 
 		SCR_HelicopterControllerComponent controller = SCR_HelicopterControllerComponent.Cast(vehicle.FindComponent(SCR_HelicopterControllerComponent));
 		return controller && controller.m_RIS_Sight && controller.m_RIS_Sight.IsInUse();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the helicopter of the local player when its crew can choose a place to fly to, as both can in the AH-64D
+	static SCR_HelicopterControllerComponent RIS_FindWithPoints()
+	{
+		IEntity player = SCR_PlayerController.GetLocalControlledEntity();
+		if (!player)
+			return null;
+
+		IEntity vehicle = CompartmentAccessComponent.GetVehicleIn(player);
+		if (!vehicle)
+			return null;
+
+		SCR_HelicopterControllerComponent controller = SCR_HelicopterControllerComponent.Cast(vehicle.FindComponent(SCR_HelicopterControllerComponent));
+		if (controller && RIS_Ah64Screens.Cast(controller.m_RIS_Screens) && controller.RIS_IsInCrew(player))
+			return controller;
+
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[out] place on the ground the crew flies to
+	//! \param[out] from where the helicopter was when they chose it
+	//! \return its number, 0 without one, then the others stay as they were
+	int RIS_GetPoint(out vector place, out vector from)
+	{
+		if (m_iRIS_Point < 1 || m_iRIS_Point > m_aRIS_Points.Count())
+			return 0;
+
+		place = m_aRIS_Points[m_iRIS_Point - 1];
+		from = m_vRIS_PointFrom;
+		return m_iRIS_Point;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For somebody of the crew, like the switch of the radar: a place on the ground becomes the one to fly to
+	//! \param[in] moved number of the point that goes there. With 0 it gets that of an earlier one that is as good as the same, or
+	//! else the next.
+	void RIS_TakePoint(vector place, int moved = 0)
+	{
+		int number = moved;
+		if (number < 1 || number > m_aRIS_Points.Count())
+			number = RIS_FindPointAt(place);
+
+		m_aRIS_Points[number - 1] = place;
+		m_iRIS_Point = number;
+		m_vRIS_PointFrom = GetOwner().GetOrigin();
+		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (Replication.IsServer())
+			Replication.BumpMe();
+		else if (player)
+			player.RIS_AskTakePoint(this, place, moved);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the number for a new point. When there are too many of them it takes the place of an old one.
+	protected int RIS_FindPointAt(vector place)
+	{
+		foreach (int i, vector one : m_aRIS_Points)
+		{
+			if (vector.DistanceXZ(one, place) < RIS_SAME_POINT)
+				return i + 1;
+		}
+
+		if (m_aRIS_Points.Count() < RIS_MOST_POINTS)
+			return m_aRIS_Points.Insert(place) + 1;
+
+		return m_iRIS_Point % RIS_MOST_POINTS + 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For somebody of the crew, like the switch of the radar
+	void RIS_DropPoint()
+	{
+		m_iRIS_Point = 0;
+		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (Replication.IsServer())
+			Replication.BumpMe();
+		else if (player)
+			player.RIS_AskDropPoint(this);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -538,6 +634,6 @@ modded class SCR_HelicopterControllerComponent
 			return;
 
 		if (m_RIS_Screens)
-			m_RIS_Screens.Hide();
+			m_RIS_Screens.Leave();
 	}
 }

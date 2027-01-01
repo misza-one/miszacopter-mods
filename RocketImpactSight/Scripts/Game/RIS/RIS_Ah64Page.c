@@ -37,6 +37,9 @@ class RIS_Ah64Page : RIS_ScreenPage
 
 	protected HelicopterControllerComponent m_Engines;
 
+	//! Knows the point the crew flies to
+	protected SCR_HelicopterControllerComponent m_Crew;
+
 	//------------------------------------------------------------------------------------------------
 	override array<ref CanvasWidgetCommand> Paint(notnull RIS_ScreenState state, float width, float height)
 	{
@@ -278,7 +281,8 @@ class RIS_Ah64Page : RIS_ScreenPage
 	//! \param[in] heading degrees from north in the middle
 	//! \param[in] y line on which the marks stand
 	//! \param[in] half half the width of the scale
-	protected void DrawTape(float heading, float y, float half, vector color)
+	//! \param[in] hasArrow true for an arrow below its middle
+	protected void DrawTape(float heading, float y, float half, vector color, bool hasArrow = true)
 	{
 		int first = Math.Ceil((heading - 90) / 10);
 		for (int i = first; i * 10 <= heading + 90; i++)
@@ -301,6 +305,9 @@ class RIS_Ah64Page : RIS_ScreenPage
 		}
 
 		Text(GetThree(heading), 500, y - 34, 30, color);
+		if (!hasArrow)
+			return;
+
 		Stroke({500, y + 4, 500, y + 34}, color, 4);
 		Stroke({491, y + 14, 500, y + 3, 509, y + 14}, color, 4);
 	}
@@ -317,10 +324,9 @@ class RIS_Ah64Page : RIS_ScreenPage
 
 	//------------------------------------------------------------------------------------------------
 	//! The cursor of the display, which rests in its corner
-	protected void Cursor()
+	protected void Cursor(float y = 930)
 	{
 		float x = 66;
-		float y = UNDER - 22;
 		Circle(x, y, 15, BRIGHT, 4);
 		for (int angle = 45; angle < 360; angle += 90)
 		{
@@ -356,20 +362,15 @@ class RIS_Ah64Page : RIS_ScreenPage
 	//------------------------------------------------------------------------------------------------
 	//! A window with the name of the target of the crew, how far it is, the own speed over the ground in knots, and the time to it
 	//! \param[in] left,top its corner
-	//! \param[out] way from the helicopter to the target, level
-	//! \return false without a target, then there is no window
+	//! \param[out] way from the helicopter to there, level
+	//! \return false when the crew flies nowhere and has no target, then there is no window
 	protected bool DrawWay(notnull RIS_ScreenState state, float left, float top, out vector way)
 	{
+		string name;
 		vector position;
-		if (!state.m_Radar || !state.m_Radar.GetAim(position))
+		if (!FindWay(state, name, position))
 			return false;
 
-		string name = state.m_Radar.GetSourceWord();
-		RIS_RadarContact target = state.m_Radar.GetTarget(position);
-		if (target && state.m_Radar.GetMark(target.m_Id) != RIS_EMark.NONE)
-			name = "T" + state.m_Radar.GetMarkNumber(target.m_Id).ToString(2);
-
-		state.m_Radar.GetAim(position);
 		way = position - state.m_Vehicle.GetOrigin();
 		way[1] = 0;
 		float distance = way.Length();
@@ -388,6 +389,44 @@ class RIS_Ah64Page : RIS_ScreenPage
 
 		Text(time, left + 222, top + 64, MIDDLE, BRIGHT, 1);
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The point the crew has chosen to fly to, or else the target
+	//! \param[out] name what the page calls it
+	protected bool FindWay(notnull RIS_ScreenState state, out string name, out vector position)
+	{
+		vector from;
+		int number;
+		SCR_HelicopterControllerComponent crew = GetCrew(state);
+		if (crew)
+			number = crew.RIS_GetPoint(position, from);
+
+		if (number > 0)
+		{
+			name = "W" + number.ToString(2);
+			return true;
+		}
+
+		if (!state.m_Radar || !state.m_Radar.GetAim(position))
+			return false;
+
+		name = state.m_Radar.GetSourceWord();
+		RIS_RadarContact target = state.m_Radar.GetTarget(position);
+		if (target && state.m_Radar.GetMark(target.m_Id) != RIS_EMark.NONE)
+			name = "T" + state.m_Radar.GetMarkNumber(target.m_Id).ToString(2);
+
+		state.m_Radar.GetAim(position);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected SCR_HelicopterControllerComponent GetCrew(notnull RIS_ScreenState state)
+	{
+		if (!m_Crew)
+			m_Crew = SCR_HelicopterControllerComponent.Cast(state.m_Vehicle.FindComponent(SCR_HelicopterControllerComponent));
+
+		return m_Crew;
 	}
 
 	//------------------------------------------------------------------------------------------------

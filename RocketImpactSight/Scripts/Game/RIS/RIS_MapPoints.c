@@ -253,7 +253,7 @@ class RIS_MapPoints
 		Faction own = SCR_FactionManager.SGetLocalPlayerFaction();
 		foreach (SCR_MapMarkerBase mark : marks)
 		{
-			if (!mark || mark.GetBlocked())
+			if (!mark || mark.GetBlocked() || RIS_PointMarker.IsOne(mark))
 				continue;
 
 			if (own && factions && mark.GetMarkerFactionFlags() != 0 && !mark.IsFaction(factions.GetFactionIndex(own)))

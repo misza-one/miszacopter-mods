@@ -42,6 +42,10 @@ class RIS_Ah64Screens : RIS_Screens
 	//! The helmet display of WCS, which would lie on what the gunner wants to read
 	protected ref RIS_Ah64Cross m_Helmet;
 
+	//! The point the crew flies to: the key for it, and its mark on the paper map
+	protected ref RIS_PointChooser m_Point;
+	protected ref RIS_PointMarker m_PointMarker;
+
 	//------------------------------------------------------------------------------------------------
 	//! \return the parts of the cockpit, those of the pilot alone when one of the gunner is missing, none for another helicopter
 	static array<IEntity> FindScreens(notnull IEntity vehicle)
@@ -76,6 +80,8 @@ class RIS_Ah64Screens : RIS_Screens
 	override protected void CreatePages(notnull IEntity vehicle, RIS_Radar radar)
 	{
 		m_Helmet = new RIS_Ah64Cross(vehicle);
+		m_Point = new RIS_PointChooser(vehicle);
+		m_PointMarker = new RIS_PointMarker(vehicle);
 		m_Map = new RIS_TsdPage(radar);
 		m_aPages = {m_Map, new RIS_AsePage(), new RIS_WpnPage(vehicle), new RIS_FcrPage(vehicle, radar), new RIS_FltPage()};
 		if (FindGunnerScreens(vehicle).Count() == 3)
@@ -173,6 +179,27 @@ class RIS_Ah64Screens : RIS_Screens
 	}
 
 	//------------------------------------------------------------------------------------------------
+	override string GetPageName(int number)
+	{
+		switch (number)
+		{
+			case RIS_ScreenPage.NAVIGATION: return "TSD";
+			case RIS_ScreenPage.DEFENCE: return "ASE";
+			case RIS_ScreenPage.WEAPONS: return "WPN";
+			case RIS_ScreenPage.RADAR: return "FCR";
+			case RIS_ScreenPage.FLIGHT: return "FLT";
+		}
+
+		if (number != RIS_ScreenPage.CAMERA)
+			return string.Empty;
+
+		if (m_bIsGunner)
+			return "TADS";
+
+		return "VIDEO";
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void SetWeapon(RIS_SightState selected)
 	{
 		m_State.m_Selected = selected;
@@ -217,7 +244,7 @@ class RIS_Ah64Screens : RIS_Screens
 		if (button == RIS_Ah64Frame.WEAPONS)
 			return RIS_ScreenPage.WEAPONS;
 
-		if (button == RIS_TedacFrame.SIGHT || button == RIS_Ah64Frame.VIDEO && m_bIsGunner)
+		if (button == RIS_TedacFrame.SIGHT || button == RIS_Ah64Frame.VIDEO)
 			return RIS_ScreenPage.CAMERA;
 
 		if (button == RIS_Ah64Frame.AIRCRAFT)
@@ -227,13 +254,17 @@ class RIS_Ah64Screens : RIS_Screens
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The pages in the order in which a key goes through them
-	protected array<int> GetOrder()
+	override protected array<int> GetOrder()
 	{
 		if (m_bIsGunner)
 			return {RIS_ScreenPage.WEAPONS, RIS_ScreenPage.DEFENCE, RIS_ScreenPage.RADAR, RIS_ScreenPage.CAMERA, RIS_ScreenPage.NAVIGATION, RIS_ScreenPage.FLIGHT};
 
-		return {RIS_ScreenPage.WEAPONS, RIS_ScreenPage.DEFENCE, RIS_ScreenPage.RADAR, RIS_ScreenPage.NAVIGATION, RIS_ScreenPage.FLIGHT};
+		// The camera comes last, so that nobody goes through it on the way: with it the game draws the world a second time
+		array<int> order = {RIS_ScreenPage.WEAPONS, RIS_ScreenPage.DEFENCE, RIS_ScreenPage.RADAR, RIS_ScreenPage.NAVIGATION, RIS_ScreenPage.FLIGHT};
+		if (m_Camera)
+			order.Insert(RIS_ScreenPage.CAMERA);
+
+		return order;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -281,6 +312,8 @@ class RIS_Ah64Screens : RIS_Screens
 	override void Update(vector eye, vector look, float now, float light, notnull RIS_Brightness brightness)
 	{
 		super.Update(eye, look, now, light, brightness);
+		m_Point.Update(eye, look, now);
+		m_PointMarker.Update(now);
 
 		// The pilot has a helmet display of our own, that does the same by itself
 		if (m_bIsGunner && m_View.IsWanted())
@@ -294,6 +327,17 @@ class RIS_Ah64Screens : RIS_Screens
 	{
 		super.Hide(keepsKey);
 		m_Helmet.Show();
+		m_Point.Rest();
+
+		// The paper map hides the screens, and there the player has to see the point they have just put
+		m_PointMarker.Update(GetGame().GetWorld().GetWorldTime() * 0.001);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void Leave()
+	{
+		super.Leave();
+		m_PointMarker.Remove();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -308,6 +352,9 @@ class RIS_Ah64Screens : RIS_Screens
 
 		m_State.m_bIsGunner = isGunner;
 		RIS_TsdPage.Cast(m_Map).SetGunner(isGunner);
+		if (m_Camera)
+			RIS_TadsPage.Cast(m_Camera).SetGunner(isGunner);
+
 		if (!isGunner)
 		{
 			m_aSeat = {m_aScreens[LEFT], m_aScreens[RIGHT]};

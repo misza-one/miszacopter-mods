@@ -32,7 +32,6 @@ class RIS_AsePage : RIS_Ah64Page
 	protected static const string ALONE = "S";
 
 	protected ref array<ref RIS_AseSign> m_aSigns = {};
-	protected SCR_HelicopterControllerComponent m_Crew;
 
 	//------------------------------------------------------------------------------------------------
 	protected static array<string> GetNamesOfRadars()
@@ -62,10 +61,7 @@ class RIS_AsePage : RIS_Ah64Page
 	//! In every frame, so that a radar that was there only for a moment is not lost
 	override void Update(notnull RIS_ScreenState state)
 	{
-		if (!m_Crew)
-			m_Crew = SCR_HelicopterControllerComponent.Cast(state.m_Vehicle.FindComponent(SCR_HelicopterControllerComponent));
-
-		if (m_Crew && m_Crew.RIS_GetThreatAlarm())
+		if (GetCrew(state) && m_Crew.RIS_GetThreatAlarm())
 			Hear(m_Crew.RIS_GetThreatAlarm(), state.m_fTime);
 
 		for (int i = m_aSigns.Count() - 1; i >= 0; i--)

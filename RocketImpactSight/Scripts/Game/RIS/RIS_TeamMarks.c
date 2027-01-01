@@ -287,7 +287,7 @@ class RIS_TeamMarks
 
 	//------------------------------------------------------------------------------------------------
 	//! \return the same for a colour
-	protected static int FindColor(notnull SCR_MapMarkerEntryPlaced look, string color)
+	static int FindColor(notnull SCR_MapMarkerEntryPlaced look, string color)
 	{
 		foreach (int i, SCR_MarkerColorEntry entry : look.GetColorEntries())
 		{

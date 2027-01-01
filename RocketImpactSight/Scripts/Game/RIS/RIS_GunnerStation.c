@@ -35,6 +35,11 @@ class RIS_GunnerStation : RIS_FrameUser
 	//! True while the gunner looks through the camera
 	protected bool m_bDrawn;
 
+	//! Null in a helicopter whose gunner has no helmet display. True while they see the cockpit, and how bright it has to be then.
+	protected ref RIS_GunnerHelmet m_Helmet;
+	protected bool m_bCockpit;
+	protected float m_fLight = 1;
+
 	//------------------------------------------------------------------------------------------------
 	void RIS_GunnerStation(notnull IEntity vehicle, notnull BaseCompartmentSlot seat, RIS_Radar radar, RIS_Screens screens)
 	{
@@ -49,6 +54,7 @@ class RIS_GunnerStation : RIS_FrameUser
 		if (radar)
 			m_Sight = radar.CreateGunnerSight();
 
+		m_Helmet = RIS_GunnerHelmet.Create(vehicle, m_Camera, screens);
 		GetGame().GetCallqueue().CallLater(Update, 0, true);
 	}
 
@@ -69,6 +75,7 @@ class RIS_GunnerStation : RIS_FrameUser
 	protected void Update()
 	{
 		m_bDrawn = false;
+		m_bCockpit = false;
 		BaseWorld world = GetGame().GetWorld();
 		if (!world || !m_Vehicle || !IsLocalGunner() || RIS_ImpactSight.IsViewCovered())
 		{
@@ -81,6 +88,7 @@ class RIS_GunnerStation : RIS_FrameUser
 
 		float now = world.GetWorldTime() * 0.001;
 		m_bDrawn = m_Camera && m_Camera.IsOpen();
+		m_bCockpit = !m_bDrawn;
 		if (m_Radar && m_Camera)
 			m_Radar.ConfirmRecalled(m_Camera);
 
@@ -104,7 +112,10 @@ class RIS_GunnerStation : RIS_FrameUser
 	{
 		float light = RIS_Ka52Display.GetCockpitLight(world);
 		m_Brightness.UpdateKnob(m_Screens && m_Screens.AreLookedAt());
-		m_Brightness.Get(light, now);
+		if (m_Helmet)
+			m_fLight = m_Brightness.Get(m_Helmet.GetLight(), now);
+		else
+			m_Brightness.Get(light, now);
 
 		vector camera[4];
 		world.GetCurrentCamera(camera);
@@ -150,6 +161,10 @@ class RIS_GunnerStation : RIS_FrameUser
 	//------------------------------------------------------------------------------------------------
 	override void Draw()
 	{
+		// Near the screens it would lie on what the gunner wants to read there
+		if (m_Helmet && m_Vehicle)
+			m_Helmet.Update(IsLocalGunner(), m_bCockpit && !(m_Screens && m_Screens.IsViewed()), m_fLight);
+
 		vector eye[4];
 		float view;
 		if (!m_bDrawn || !m_Vehicle || !m_Camera.GetView(eye, view))

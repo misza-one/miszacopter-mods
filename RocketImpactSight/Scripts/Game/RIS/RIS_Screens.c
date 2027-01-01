@@ -30,6 +30,9 @@ class RIS_Screens : Managed
 	protected static const string MOVE_UP_ACTION = "RIS_CameraUp";
 	protected static const string MOVE_DOWN_ACTION = "RIS_CameraDown";
 
+	//! With this begins what the player reads at a button that calls a page
+	protected static const string HINT_BEGIN = "Page: ";
+
 	//! Seconds for which the defence page stays after the last missile
 	protected static const float ALARM_TIME = 3;
 
@@ -238,6 +241,50 @@ class RIS_Screens : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return the short name of a page on the keys of a Stream Deck, as on the display itself. Empty when there is none for it.
+	string GetPageName(int number)
+	{
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For the mod Vehicle Deck, which asks for it by its name: the pages the player can call from this seat, so that a new one stands
+	//! on its keys without a change there
+	//! \return for each page, in the order of the key, its number, its short name and what it is, "7 WPN Weapons", with | between them
+	string GetPageList()
+	{
+		string list;
+		foreach (int number : GetOrder())
+		{
+			string name = GetPageName(number);
+			if (name.IsEmpty())
+				continue;
+
+			string hint = GetPageHint(number);
+			hint.Replace(HINT_BEGIN, string.Empty);
+			if (!list.IsEmpty())
+				list += "|";
+
+			list += string.Format("%1 %2 %3", number, name, hint);
+		}
+
+		return list;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return numbers of the pages the player can call from this seat, in the order in which a key goes through them
+	protected array<int> GetOrder()
+	{
+		array<int> order = {};
+		foreach (RIS_ScreenPage page : m_aPages)
+		{
+			order.Insert(page.GetNumber());
+		}
+
+		return order;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return number of the page this button calls on every page, -1 for one that belongs to the page
 	int GetCalledPage(int button)
 	{
@@ -299,6 +346,13 @@ class RIS_Screens : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! For a player who has just left their seat
+	void Leave()
+	{
+		Hide();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return true while one of them that the player sees tells of radars and missiles, so that WCS must not do that, too
 	protected bool IsWarnedInView()
 	{
@@ -316,6 +370,17 @@ class RIS_Screens : Managed
 		}
 
 		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[out] corners those of the screens before the seat of the player with their frames, four of each, in the coordinates of
+	//! the helicopter
+	void AddSeatCorners(notnull array<vector> corners)
+	{
+		foreach (RIS_Screen screen : m_aSeat)
+		{
+			screen.AddCorners(corners);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

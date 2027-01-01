@@ -1,11 +1,11 @@
 ThermalImagingEffect {
  TempConversionTex "{6469A303B93E0008}Assets/RIS_HeatScale.edds"
- TempConversionTexRowIndex 10
+ TempConversionTexRowIndex 483
  TemperatureConversionMethod CustomMinMax
- TemperatureRangeMin -110
- TemperatureRangeMax 84
- TemperatureDisplayMin 36
- TemperatureDisplayMax 100
+ TemperatureRangeMin -170
+ TemperatureRangeMax 72
+ TemperatureDisplayMin 20
+ TemperatureDisplayMax 84
  SkyHeightStart 0
  SkyHeightEnd 1
  FogRelStart 1
@@ -15,10 +15,10 @@ ThermalImagingEffect {
  SimOverrideValues 1
  SimSunIrradianceMin 800
  SimSunIrradianceMax 800
- SimTemperatureAirMin 40
- SimTemperatureAirMax 40
- SimTemperatureSkyMin 40
- SimTemperatureSkyMax 40
- SimTemperatureWaterMin 44
- SimTemperatureWaterMax 44
+ SimTemperatureAirMin 80
+ SimTemperatureAirMax 80
+ SimTemperatureSkyMin -80
+ SimTemperatureSkyMax -80
+ SimTemperatureWaterMin -60
+ SimTemperatureWaterMax -60
 }

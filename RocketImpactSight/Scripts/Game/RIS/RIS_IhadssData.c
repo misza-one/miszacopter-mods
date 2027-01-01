@@ -74,6 +74,20 @@ class RIS_IhadssData
 	float m_fBeganRight;
 	float m_fBeganAhead;
 
+	//! The point of the map the pilot flies to: its number, empty without one, how far it is, or its name while it is new, the time
+	//! to there, empty while the helicopter is too slow to tell, and the place of it while that is in view
+	string m_sPoint;
+	string m_sPointRange;
+	string m_sPointTime;
+	bool m_bPointInView;
+	vector m_vPoint;
+
+	//! Only for the gunner: where the pilot looks, degrees to the right of the nose. And the screens before the seat, on which nothing
+	//! may be drawn: left, top, right and bottom of each.
+	bool m_bPilot;
+	float m_fPilot;
+	ref array<float> m_aScreens = {};
+
 	//! What the head of an infrared missile does: 0 it is off, 1 it searches, 2 it has found something and waits for the key, 3 it
 	//! holds that. And where it looks.
 	int m_iSeeker;

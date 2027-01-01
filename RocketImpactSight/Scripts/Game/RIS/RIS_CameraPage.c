@@ -61,6 +61,9 @@ class RIS_CameraPage : RIS_ScreenPage
 	//! The same for the green ones in the heat picture, which is light nearly everywhere
 	protected static const float HEAT_EDGES = 4;
 
+	//! How black the layer between the heat and the lines is. White vehicles stand out from grey ground only.
+	protected static const float HEAT_SHADE = 0.7;
+
 	//! How far below the middle stands how old the place is that it shows
 	protected static const float MEMORY_PLACE = 0.135;
 
@@ -503,6 +506,9 @@ class RIS_CameraPage : RIS_ScreenPage
 	//------------------------------------------------------------------------------------------------
 	override protected void Draw(notnull RIS_ScreenState state)
 	{
+		if (HasHeat())
+			AddShade(HEAT_SHADE);
+
 		DrawAzimuth();
 		DrawElevation();
 		DrawFlight(state.m_Flight);

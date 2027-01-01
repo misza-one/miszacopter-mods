@@ -24,6 +24,18 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void RIS_AskTakePoint(notnull SCR_HelicopterControllerComponent helicopter, vector place, int moved)
+	{
+		Rpc(RpcAsk_RIS_TakePoint, Replication.FindItemId(helicopter), place, moved);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RIS_AskDropPoint(notnull SCR_HelicopterControllerComponent helicopter)
+	{
+		Rpc(RpcAsk_RIS_DropPoint, Replication.FindItemId(helicopter));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void RIS_AskTellHandFlares(notnull SCR_HelicopterControllerComponent helicopter)
 	{
 		Rpc(RpcAsk_RIS_TellHandFlares, Replication.FindItemId(helicopter));
@@ -84,6 +96,24 @@ modded class SCR_PlayerController
 		SCR_HelicopterControllerComponent controller = RIS_FindHelicopter(helicopter);
 		if (controller)
 			controller.RIS_TakePlace(seat, place, source);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_RIS_TakePoint(RplId helicopter, vector place, int moved)
+	{
+		SCR_HelicopterControllerComponent controller = RIS_FindHelicopter(helicopter);
+		if (controller)
+			controller.RIS_TakePoint(place, moved);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_RIS_DropPoint(RplId helicopter)
+	{
+		SCR_HelicopterControllerComponent controller = RIS_FindHelicopter(helicopter);
+		if (controller)
+			controller.RIS_DropPoint();
 	}
 
 	//------------------------------------------------------------------------------------------------

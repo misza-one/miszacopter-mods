@@ -46,6 +46,19 @@ class RIS_LatinStrokes
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return false for a word with a letter there is no shape for
+	static bool CanWrite(string text)
+	{
+		for (int i = 0, count = text.Length(); i < count; i++)
+		{
+			if (text[i] != " " && LETTERS.IndexOf(text[i]) < 0)
+				return false;
+		}
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \param[in] height height of a letter
 	//! \return width of the whole word
 	static float GetWidth(string text, float height)

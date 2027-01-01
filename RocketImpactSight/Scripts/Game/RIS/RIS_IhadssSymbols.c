@@ -32,6 +32,7 @@ class RIS_IhadssSymbols
 	protected static const float SIGHT_INNER = 5;
 	protected static const float SIGHT_OUTER = 15;
 	protected static const float TARGET_FIELD = 22;
+	protected static const float TARGET_HALF = 32;
 	protected static const float DOT = 3.6;
 	protected static const float DOT_PLACE = 26;
 	protected static const float DOT_FROM = 50;
@@ -49,6 +50,14 @@ class RIS_IhadssSymbols
 	//! Free room around the marks for aiming, and what is left of a cut line has to be longer than this
 	protected static const float ROOM = 6;
 	protected static const float SHORTEST = 18;
+
+	// The point to fly to: half its width and the height of its tip, its lower corners, the dot in it, and where its words stand
+	protected static const float POINT = 27;
+	protected static const float POINT_FOOT = 13.5;
+	protected static const float POINT_DOT = 2.4;
+	protected static const float POINT_X = -222;
+	protected static const float POINT_LINE_1 = 180;
+	protected static const float POINT_LINE_2 = 207;
 
 	// The horizon: pixels for a degree of pitch in both pictures, its ends, and between which heights it may be
 	protected static const float CRUISE_DEGREE = 11.8;
@@ -179,6 +188,9 @@ class RIS_IhadssSymbols
 		if (data.m_bTarget)
 			DrawTarget(data);
 
+		if (!data.m_sPoint.IsEmpty())
+			DrawPoint(data);
+
 		if (data.m_iSeeker > 0)
 			DrawSeeker(data.m_vSeeker[0], data.m_vSeeker[1], data.m_iSeeker);
 
@@ -243,7 +255,7 @@ class RIS_IhadssSymbols
 		heading = heading % 360;
 		m_Pen.Text(heading.ToString(3), 0, TAPE_NUMBER, HEADING_LETTER, 0);
 		m_Pen.Line(0, LUBBER_TOP, 0, LUBBER_BOTTOM);
-		if (!data.m_bWanted || data.m_bLess)
+		if (!data.m_bWanted || data.m_bLess && data.m_sPoint.IsEmpty())
 			return;
 
 		float wanted = Math.Clamp(GetTurn(data.m_fWanted, data.m_fHeading), -TAPE_END, TAPE_END) * TAPE_DEGREE;
@@ -380,8 +392,7 @@ class RIS_IhadssSymbols
 			return;
 		}
 
-		// When the pilot looks up it comes to lie on the lower window. Half a cross between words would only make them hard to read.
-		if (IsOnWord(x, y) || !data.m_bLess && Math.AbsFloat(x) < WINDOW_SIDE + ROOM && y > WINDOW_TOP - ROOM && y < WINDOW_BOTTOM + ROOM)
+		if (IsOnWindow(data, x, y))
 			return;
 
 		// The cursor belongs somewhere else than on the target when that moves
@@ -401,6 +412,56 @@ class RIS_IhadssSymbols
 		AddPoint(m_fLeadX, m_fLeadY + LEAD);
 		AddPoint(m_fLeadX - LEAD, m_fLeadY);
 		m_Pen.Path(m_aPoints, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true for a mark that has come to lie on the lower window or a word, because the pilot looks up. Half a mark between
+	//! words would only make them hard to read.
+	protected bool IsOnWindow(notnull RIS_IhadssData data, float x, float y)
+	{
+		return IsOnWord(x, y) || !data.m_bLess && Math.AbsFloat(x) < WINDOW_SIDE + ROOM && y > WINDOW_TOP - ROOM && y < WINDOW_BOTTOM + ROOM;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The place to fly to is a diamond without its lower corner, as large as the mark of the flight path needs to lie in it. Its name,
+	//! how far it is and in what time the helicopter is there stand above the lower window.
+	protected void DrawPoint(notnull RIS_IhadssData data)
+	{
+		DrawPointWord(data.m_sPoint, LEFT, POINT_LINE_1);
+		DrawPointWord(data.m_sPointRange, POINT_X, POINT_LINE_1);
+		DrawPointWord(data.m_sPointTime, POINT_X, POINT_LINE_2);
+		DrawPointMark(data);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void DrawPointMark(notnull RIS_IhadssData data)
+	{
+		float x = data.m_vPoint[0];
+		float y = data.m_vPoint[1];
+		if (!data.m_bPointInView || IsOnWindow(data, x, y))
+			return;
+
+		Keep(x, y, POINT, POINT);
+		m_aPoints.Clear();
+		AddPoint(x, y - POINT);
+		AddPoint(x + POINT, y);
+		AddPoint(x + POINT_FOOT, y + POINT_FOOT);
+		AddPoint(x - POINT_FOOT, y + POINT_FOOT);
+		AddPoint(x - POINT, y);
+		m_Pen.Path(m_aPoints, true);
+		DrawCircle(x, y, POINT_DOT, 12, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] x its left end. Long lines leave the word free.
+	protected void DrawPointWord(string word, float x, float y)
+	{
+		if (word.IsEmpty())
+			return;
+
+		float half = RIS_LatinStrokes.GetWidth(word, LETTER) * 0.5;
+		Keep(x + half, y, half, LETTER * 0.5);
+		DrawWord(word, x, y, -1);
 	}
 
 	//------------------------------------------------------------------------------------------------

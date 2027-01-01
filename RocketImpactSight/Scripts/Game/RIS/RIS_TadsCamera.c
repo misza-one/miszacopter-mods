@@ -1,5 +1,7 @@
-//! The sight in the nose of the AH-64D (TADS) on the display between the hands of the gunner. It is the one the gunner looks through with
-//! the camera of WCS, so it shows what the turret points at, and whatever moves the picture moves the turret.
+//! The sight in the nose of the AH-64D (TADS) on the displays of the crew. It is the one the gunner looks through with the camera of WCS,
+//! so it shows what the turret points at, and when the gunner moves the picture the turret moves. While nobody sits there the pilot has
+//! it alone: then the picture turns by itself from the same place, as that of the Ka-52, and the turret stays as it is. A turret without
+//! a gunner belongs to the server, and a guest could not turn it.
 class RIS_TadsCamera : RIS_NoseCamera
 {
 	//! How far the turret turns, in degrees
@@ -7,23 +9,24 @@ class RIS_TadsCamera : RIS_NoseCamera
 	static const float MOST_UP = 8;
 	static const float MOST_DOWN = -60;
 
-	//! Its picture of the heat has a fixed range of temperatures. Where the game chooses the range by itself, as in the camera of the
-	//! Ka-52, it has none for some pictures, and they flash.
-	protected static const ResourceName FIXED_HEAT = "{6469A303B93E0009}Assets/RIS_TadsHeat.emat";
+	//! Where it stands, in the helicopter's own coordinates, measured in the game
+	protected static const vector PLACE = "0 0.976 3.725";
 
 	//! Metres from the camera to where its picture begins
 	protected static const float BEGIN = 1;
 
 	//------------------------------------------------------------------------------------------------
-	override protected ResourceName GetHeat()
+	override protected bool CanTurnTo(notnull IEntity vehicle, vector position)
 	{
-		return FIXED_HEAT;
+		return IsInSight(vehicle, m_mStand[3], position);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override protected bool CanTurnTo(notnull IEntity vehicle, vector position)
+	//! \param[in] window where the sight stands in the world
+	//! \return true when it can turn to that place and is near enough
+	static bool IsInSight(notnull IEntity vehicle, vector window, vector position)
 	{
-		vector way = vehicle.VectorToLocal(position - m_mStand[3]);
+		vector way = vehicle.VectorToLocal(position - window);
 		float distance = way.Length();
 		if (distance < 1 || distance > REACH)
 			return false;
@@ -33,17 +36,61 @@ class RIS_TadsCamera : RIS_NoseCamera
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \param[in] way does not matter here, the turret knows what it follows
+	//! \return where it stands in the world, for who has no turret at hand
+	static vector GetPlaceOf(notnull IEntity vehicle)
+	{
+		return vehicle.CoordToParent(PLACE);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while somebody sits at the sight, a player or not. Then it is theirs.
+	static bool IsTaken(notnull RIS_ScreenState state)
+	{
+		return state.m_bIsGunner || state.m_Gunner && state.m_Gunner.IsManned();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected vector FindWindow(notnull RIS_ScreenState state)
+	{
+		vector eye[4];
+		if (state.m_Gunner && state.m_Gunner.GetLine(eye))
+			return eye[3];
+
+		return GetPlaceOf(state.m_Vehicle);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void GetLimits(out float side, out float lowest, out float highest)
+	{
+		side = MOST_SIDE;
+		lowest = MOST_DOWN;
+		highest = MOST_UP;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected float FindNear(vector window, vector line, float view)
+	{
+		return BEGIN;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] way does not matter while somebody sits at the sight, the turret knows what it follows
 	override void Update(notnull RIS_ScreenState state, int way, float view)
 	{
-		SetDay(state.m_fDay);
+		if (!IsTaken(state))
+		{
+			super.Update(state, way, view);
+			return;
+		}
+
+		FollowSun(state);
 		m_bTracks = false;
 		m_bOnPlace = false;
 		RIS_GunnerCamera sight = state.m_Gunner;
 		if (!sight)
 			return;
 
-		if (m_fMoveRight != 0 || m_fMoveUp != 0)
+		if (state.m_bIsGunner && (m_fMoveRight != 0 || m_fMoveUp != 0))
 			sight.Push(Vector(m_fMoveRight, m_fMoveUp, 0));
 
 		m_fMoveRight = 0;

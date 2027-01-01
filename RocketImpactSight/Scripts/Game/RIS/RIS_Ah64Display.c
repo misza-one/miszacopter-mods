@@ -64,6 +64,9 @@ class RIS_Ah64Display : RIS_Display
 	protected ref RIS_IhadssPen m_Pen;
 	protected ref RIS_IhadssSymbols m_Symbols;
 
+	//! The thermal picture behind them
+	protected ref RIS_HelmetNight m_Night;
+
 	//! Key that leaves only what is needed for a shot, the same as in the Ka-52, and the context it works in
 	protected static const string FILTER_ACTION = "RIS_HudFilter";
 	protected static const string FILTER_CONTEXT = "RIS_HudContext";
@@ -97,20 +100,18 @@ class RIS_Ah64Display : RIS_Display
 	//------------------------------------------------------------------------------------------------
 	void RIS_Ah64Display(notnull IEntity vehicle)
 	{
-		typename type = HELMET_DISPLAY.ToType();
-		if (type)
-			m_bFitted = vehicle.FindComponent(type) != null;
-
+		m_bFitted = IsIn(vehicle);
 		if (!m_bFitted)
 			return;
 
 		m_Cross = new RIS_Ah64Cross(vehicle);
-		if (System.IsCLIParam(OLD_HELMET))
+		if (IsOld())
 			return;
 
 		m_Reader = new RIS_IhadssReader(vehicle);
 		m_Pen = new RIS_IhadssPen();
 		m_Symbols = new RIS_IhadssSymbols();
+		m_Night = new RIS_HelmetNight(vehicle);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -121,6 +122,21 @@ class RIS_Ah64Display : RIS_Display
 
 		if (m_wCanvas)
 			m_wCanvas.RemoveFromHierarchy();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true for a helicopter whose crew has this display
+	static bool IsIn(notnull IEntity vehicle)
+	{
+		typename type = HELMET_DISPLAY.ToType();
+		return type && vehicle.FindComponent(type) != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true while only the few symbols from before are wanted (OLD_HELMET)
+	static bool IsOld()
+	{
+		return System.IsCLIParam(OLD_HELMET);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -138,12 +154,18 @@ class RIS_Ah64Display : RIS_Display
 			return m_bHelmet;
 
 		m_iNextLook = now + HELMET_INTERVAL;
-		m_bHelmet = false;
-		IEntity pilot = SCR_PlayerController.GetLocalControlledEntity();
-		if (!pilot)
-			return false;
+		m_bHelmet = HasHelmet(SCR_PlayerController.GetLocalControlledEntity());
+		return m_bHelmet;
+	}
 
-		EquipedLoadoutStorageComponent clothes = EquipedLoadoutStorageComponent.Cast(pilot.FindComponent(EquipedLoadoutStorageComponent));
+	//------------------------------------------------------------------------------------------------
+	//! \return true while this person wears a helmet that can carry the display
+	static bool HasHelmet(IEntity person)
+	{
+		EquipedLoadoutStorageComponent clothes;
+		if (person)
+			clothes = EquipedLoadoutStorageComponent.Cast(person.FindComponent(EquipedLoadoutStorageComponent));
+
 		if (!clothes)
 			return false;
 
@@ -158,10 +180,7 @@ class RIS_Ah64Display : RIS_Display
 			foreach (string name : GetHelmets())
 			{
 				if (prefab.GetResourceName().Contains(name))
-				{
-					m_bHelmet = true;
 					return true;
-				}
 			}
 
 			prefab = prefab.GetAncestor();
@@ -252,6 +271,7 @@ class RIS_Ah64Display : RIS_Display
 			SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.TOGGLE_ON);
 		}
 
+		m_Night.Update(state);
 		m_Reader.Read(eye, state);
 		m_Reader.m_Data.m_bLess = s_bLess;
 		m_State = state;
@@ -288,10 +308,12 @@ class RIS_Ah64Display : RIS_Display
 	protected void Draw(vector camera[4])
 	{
 		CameraManager manager = GetGame().GetCameraManager();
-		if (!m_State || !m_wCanvas || !manager || !manager.CurrentCamera())
+		if (!m_Vehicle || m_Vehicle.IsDeleted() || !m_State || !m_wCanvas || !manager || !manager.CurrentCamera())
 			return;
 
-		m_Reader.ReadPlaces(camera, Math.Clamp(manager.CurrentCamera().GetVerticalFOV(), 1, 175), m_fWidth, m_fHeight, m_State);
+		float fov = Math.Clamp(manager.CurrentCamera().GetVerticalFOV(), 1, 175);
+		m_Night.Place(camera, fov, m_fWidth, m_fHeight);
+		m_Reader.ReadPlaces(camera, fov, m_fWidth, m_fHeight, m_State);
 		m_Pen.Begin(m_fWidth, m_fHeight, m_fLight);
 		m_Symbols.Draw(m_Reader.m_Data, m_Pen);
 		m_Pen.End();
@@ -308,6 +330,9 @@ class RIS_Ah64Display : RIS_Display
 	//------------------------------------------------------------------------------------------------
 	protected void SetVisible(bool isVisible)
 	{
+		if (m_Night && !isVisible)
+			m_Night.Hide();
+
 		if (m_bVisible == isVisible)
 			return;
 
@@ -587,17 +612,24 @@ class RIS_Ah64Display : RIS_Display
 	//------------------------------------------------------------------------------------------------
 	protected bool CreateCanvas(notnull WorkspaceWidget workspace)
 	{
-		if (m_wCanvas)
-			return true;
-
-		WidgetFlags flags = WidgetFlags.VISIBLE | WidgetFlags.BLEND | WidgetFlags.IGNORE_CURSOR | WidgetFlags.NOFOCUS;
-		m_wCanvas = CanvasWidget.Cast(workspace.CreateWidget(WidgetType.CanvasWidgetTypeID, flags, Color.White, 0, workspace));
 		if (!m_wCanvas)
-			return false;
+			m_wCanvas = CreateLayer(workspace);
 
-		FrameSlot.SetAnchorMin(m_wCanvas, 0, 0);
-		FrameSlot.SetAnchorMax(m_wCanvas, 1, 1);
-		FrameSlot.SetOffsets(m_wCanvas, 0, 0, 0, 0);
-		return true;
+		return m_wCanvas != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return a canvas over the whole screen, right above the thermal picture
+	static CanvasWidget CreateLayer(notnull WorkspaceWidget workspace)
+	{
+		WidgetFlags flags = WidgetFlags.VISIBLE | WidgetFlags.BLEND | WidgetFlags.IGNORE_CURSOR | WidgetFlags.NOFOCUS;
+		CanvasWidget canvas = CanvasWidget.Cast(workspace.CreateWidget(WidgetType.CanvasWidgetTypeID, flags, Color.White, RIS_HelmetNight.LAYER + 1, workspace));
+		if (!canvas)
+			return null;
+
+		FrameSlot.SetAnchorMin(canvas, 0, 0);
+		FrameSlot.SetAnchorMax(canvas, 1, 1);
+		FrameSlot.SetOffsets(canvas, 0, 0, 0, 0);
+		return canvas;
 	}
 }

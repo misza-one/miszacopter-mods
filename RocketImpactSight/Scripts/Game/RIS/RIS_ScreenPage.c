@@ -381,6 +381,18 @@ class RIS_ScreenPage : RIS_LinePicture
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Makes everything darker that lies below the lines, as the picture of a camera. The colour of its widget cannot do that to heat.
+	//! \param[in] part how black, from 0 to 1
+	protected void AddShade(float part)
+	{
+		int alpha = part * 255;
+		PolygonDrawCommand shade = new PolygonDrawCommand();
+		shade.m_Vertices = {0, 0, m_fPixels, 0, m_fPixels, m_fHeight, 0, m_fHeight};
+		shade.m_iColor = alpha << 24;
+		m_aCommands.Insert(shade);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void AddArea(notnull array<float> corners, vector color)
 	{
 		int red = color[0] * m_fLight;

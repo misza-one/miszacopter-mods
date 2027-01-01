@@ -73,8 +73,9 @@ class RIS_Target
 	//------------------------------------------------------------------------------------------------
 	//! \param[out] imageset file with the icon
 	//! \param[out] image name of the icon in that file
-	//! \return number of the target icon in the game's list of marker icons
-	static int FindIcon(out ResourceName imageset, out string image)
+	//! \param[in] wanted name of the icon to look for
+	//! \return number of that icon in the game's list of marker icons
+	static int FindIcon(out ResourceName imageset, out string image, string wanted = ICON)
 	{
 		SCR_MapMarkerManagerComponent manager = SCR_MapMarkerManagerComponent.GetInstance();
 		if (!manager || !manager.GetMarkerConfig())
@@ -88,13 +89,29 @@ class RIS_Target
 		int i;
 		while (icons.GetIconEntry(i, imageset, glow, image))
 		{
-			if (image == ICON)
+			if (image == wanted)
 				return i;
 
 			i++;
 		}
 
 		icons.GetIconEntry(0, imageset, glow, image);
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[in] wanted name of a colour
+	//! \return its number in the game's list of marker colours, the first one when it has none of that name
+	static int FindColor(string wanted)
+	{
+		SCR_MapMarkerManagerComponent manager = SCR_MapMarkerManagerComponent.GetInstance();
+		if (!manager || !manager.GetMarkerConfig())
+			return 0;
+
+		SCR_MapMarkerEntryPlaced look = SCR_MapMarkerEntryPlaced.Cast(manager.GetMarkerConfig().GetMarkerEntryConfigByType(SCR_EMapMarkerType.PLACED_CUSTOM));
+		if (look)
+			return RIS_TeamMarks.FindColor(look, wanted);
+
 		return 0;
 	}
 

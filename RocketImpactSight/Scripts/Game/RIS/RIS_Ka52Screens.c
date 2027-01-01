@@ -48,6 +48,22 @@ class RIS_Ka52Screens : RIS_Screens
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! In English, because the user wants no other words on the keys. Those of the real cockpit stand on the pages.
+	override string GetPageName(int number)
+	{
+		switch (number)
+		{
+			case RIS_ScreenPage.NAVIGATION: return "NAV";
+			case RIS_ScreenPage.SYSTEMS: return "SYS";
+			case RIS_ScreenPage.DEFENCE: return "DEF";
+			case RIS_ScreenPage.RADAR: return "RDR";
+			case RIS_ScreenPage.CAMERA: return "CAM";
+		}
+
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void SetWeapon(RIS_SightState selected)
 	{
 		m_State.m_sWeapon = string.Empty;

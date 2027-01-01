@@ -59,7 +59,10 @@ class RIS_NoseCamera : Managed
 	//! Effects: black and white by day and at night, when the usual exposure would make everything white, and heat
 	protected static const ResourceName TELEVISION = "{6469A303B934B00A}Assets/RIS_Television.emat";
 	protected static const ResourceName TELEVISION_NIGHT = "{6469A303B934B00B}Assets/RIS_TelevisionNight.emat";
-	protected static const ResourceName HEAT = "{6469A303B934B008}Assets/RIS_Thermal.emat";
+
+	//! Its picture of the heat has a fixed range of temperatures. Where the game chooses the range by itself, it has none for some
+	//! pictures, and they flash. The greys follow the sun instead.
+	protected static const ResourceName HEAT = "{6469A303B93E0009}Assets/RIS_TadsHeat.emat";
 	protected static const int TELEVISION_PRIORITY = 8;
 	protected static const int HEAT_PRIORITY = 9;
 
@@ -70,6 +73,7 @@ class RIS_NoseCamera : Managed
 	protected ref RIS_Obstacles m_Obstacles;
 	protected bool m_bHeat;
 	protected bool m_bNight;
+	protected ref RIS_HeatScale m_Greys;
 
 	//! The place it watches while the player looks elsewhere
 	protected vector m_vWatched;
@@ -141,10 +145,17 @@ class RIS_NoseCamera : Managed
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \return effect that shows how warm everything is
-	protected ResourceName GetHeat()
+	//! Has to be called in every frame in which its picture is on a screen
+	protected void FollowSun(notnull RIS_ScreenState state)
 	{
-		return HEAT;
+		SetDay(state.m_fDay);
+		if (!m_bHeat)
+			return;
+
+		if (!m_Greys)
+			m_Greys = new RIS_HeatScale(HEAT);
+
+		m_Greys.Update(state);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -154,7 +165,7 @@ class RIS_NoseCamera : Managed
 		if (isHeat)
 		{
 			m_World.SetCameraPostProcessEffect(NUMBER, TELEVISION_PRIORITY, PostProcessEffectType.HDR, string.Empty);
-			m_World.SetCameraPostProcessEffect(NUMBER, HEAT_PRIORITY, PostProcessEffectType.ThermalImaging, GetHeat());
+			m_World.SetCameraPostProcessEffect(NUMBER, HEAT_PRIORITY, PostProcessEffectType.ThermalImaging, HEAT);
 		}
 		else
 		{
@@ -286,8 +297,8 @@ class RIS_NoseCamera : Managed
 	//! \param[in] view degrees from the lower to the upper edge of the picture
 	void Update(notnull RIS_ScreenState state, int way, float view)
 	{
-		SetDay(state.m_fDay);
-		vector window = GetWindow(state.m_Vehicle);
+		FollowSun(state);
+		vector window = FindWindow(state);
 		vector goal;
 		m_bTracks = false;
 		m_bOnPlace = false;
@@ -341,6 +352,22 @@ class RIS_NoseCamera : Managed
 		m_World.SetCameraEx(NUMBER, place);
 		Math3D.MatrixCopy(place, m_mStand);
 		m_fHalf = Math.Tan(view * 0.5 * Math.DEG2RAD);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return where it stands in the world
+	protected vector FindWindow(notnull RIS_ScreenState state)
+	{
+		return GetWindow(state.m_Vehicle);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \param[out] side,lowest,highest degrees it turns to both sides, down and up
+	protected void GetLimits(out float side, out float lowest, out float highest)
+	{
+		side = SIDE;
+		lowest = LOWEST;
+		highest = HIGHEST;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -489,8 +516,10 @@ class RIS_NoseCamera : Managed
 		vector local = state.m_Vehicle.VectorToLocal(line);
 		float azimuth = Math.Atan2(local[0], local[2]) * Math.RAD2DEG;
 		float elevation = Math.Asin(Math.Clamp(local[1], -1, 1)) * Math.RAD2DEG;
-		float right = Math.Clamp(azimuth, -SIDE, SIDE) - m_fAzimuth;
-		float up = Math.Clamp(elevation, LOWEST, HIGHEST) - m_fElevation;
+		float side, lowest, highest;
+		GetLimits(side, lowest, highest);
+		float right = Math.Clamp(azimuth, -side, side) - m_fAzimuth;
+		float up = Math.Clamp(elevation, lowest, highest) - m_fElevation;
 		float step = SPEED * state.m_fPassed;
 		m_fAzimuth += Math.Clamp(right, -step, step);
 		m_fElevation += Math.Clamp(up, -step, step);
