@@ -77,6 +77,9 @@ class RIS_ImpactSight : RIS_FrameUser
 	protected int m_iLooks;
 	protected bool m_bTold;
 
+	//! What the pilot can still read of that, empty afterwards
+	protected string m_sTold;
+
 	protected vector m_vTurn;
 	protected vector m_vMapTarget;
 	protected ref RIS_TargetMotion m_Motion = new RIS_TargetMotion();
@@ -230,6 +233,12 @@ class RIS_ImpactSight : RIS_FrameUser
 		else if (s_Own == this)
 			s_Own = null;
 
+		// The inventory is a menu, too, and there the pilot changes the helmet
+		string missing;
+		bool isReady = isPilot && m_Display.IsReady(missing);
+		if (isReady)
+			StopTelling();
+
 		if (!isPilot || IsViewCovered())
 		{
 			Hide();
@@ -242,15 +251,11 @@ class RIS_ImpactSight : RIS_FrameUser
 			return;
 		}
 
-		string missing;
-		if (!m_Display.IsReady(missing))
+		if (!isReady)
 		{
 			Hide();
 			m_Weapon = null;
-			if (!m_bTold && SCR_PopUpNotification.GetInstance())
-				SCR_PopUpNotification.GetInstance().PopupMsg(missing, MESSAGE_TIME);
-
-			m_bTold = true;
+			Tell(missing);
 			UpdateScreens(world, now);
 			return;
 		}
@@ -366,6 +371,34 @@ class RIS_ImpactSight : RIS_FrameUser
 		UpdateSlip();
 
 		StartDrawing();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Once, and not while another message is there: in the queue behind that one it would come when the pilot has the helmet on
+	protected void Tell(string missing)
+	{
+		SCR_PopUpNotification messages = SCR_PopUpNotification.GetInstance();
+		if (m_bTold || !messages || messages.GetCurrentMsg())
+			return;
+
+		m_bTold = true;
+		m_sTold = missing;
+		messages.PopupMsg(missing, MESSAGE_TIME);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Nothing is missing any more. Who takes the helmet off later knows what it is good for.
+	protected void StopTelling()
+	{
+		m_bTold = true;
+		if (m_sTold.IsEmpty())
+			return;
+
+		SCR_PopUpNotification messages = SCR_PopUpNotification.GetInstance();
+		if (messages && messages.GetCurrentMsg() && messages.GetCurrentMsg().m_sText == m_sTold)
+			messages.HideCurrentMsg();
+
+		m_sTold = string.Empty;
 	}
 
 	//------------------------------------------------------------------------------------------------

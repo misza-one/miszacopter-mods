@@ -79,8 +79,6 @@ class RIS_Ah64Display : RIS_Display
 	//! The choice of the pilot stays the same in the next helicopter
 	protected static bool s_bLess;
 
-	//! True after it was switched on once. Who switches it off then wants it to stay off.
-	protected bool m_bStarted;
 	protected CanvasWidget m_wCanvas;
 	protected ref array<ref CanvasWidgetCommand> m_aCommands = {};
 	protected bool m_bVisible;
@@ -169,12 +167,18 @@ class RIS_Ah64Display : RIS_Display
 		if (!clothes)
 			return false;
 
-		IEntity helmet = clothes.GetClothFromArea(LoadoutHeadCoverArea);
-		if (!helmet || !helmet.GetPrefabData())
+		return IsHelmet(clothes.GetClothFromArea(LoadoutHeadCoverArea));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true for a helmet that can carry the display
+	static bool IsHelmet(IEntity thing)
+	{
+		if (!thing || !thing.GetPrefabData())
 			return false;
 
 		// A helmet with another paint has a prefab of its own, that comes from the one with the known name
-		BaseContainer prefab = helmet.GetPrefabData().GetPrefab();
+		BaseContainer prefab = thing.GetPrefabData().GetPrefab();
 		while (prefab)
 		{
 			foreach (string name : GetHelmets())
@@ -246,14 +250,8 @@ class RIS_Ah64Display : RIS_Display
 	//! The whole helmet display
 	protected void ShowHelmet(notnull WorkspaceWidget workspace, vector eye, notnull RIS_SightState state)
 	{
-		if (!m_bStarted)
-		{
-			m_bStarted = true;
-			if (!m_Cross.IsOn())
-				m_Cross.Switch();
-		}
-
 		// The user wants the cross of WCS never to come back while the pilot wears the helmet, also when that is switched off
+		m_Cross.Borrow();
 		m_Cross.Hide(true);
 
 		// Straight before the screens it would lie on what the pilot wants to read there

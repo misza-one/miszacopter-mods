@@ -24,8 +24,6 @@ class RIS_GunnerHelmet
 	protected bool m_bHelmet;
 	protected int m_iNextLook;
 
-	//! True after it was switched on once. Who switches it off then wants it to stay off.
-	protected bool m_bStarted;
 	protected bool m_bVisible;
 	protected float m_fLight = 1;
 	protected float m_fTime;
@@ -84,13 +82,7 @@ class RIS_GunnerHelmet
 			return;
 		}
 
-		if (!m_bStarted)
-		{
-			m_bStarted = true;
-			if (!m_Cross.IsOn())
-				m_Cross.Switch();
-		}
-
+		m_Cross.Borrow();
 		m_Cross.Hide(true);
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
 		if (!isFree || !workspace || !m_Cross.IsOn() || IsSeenFromOutside())

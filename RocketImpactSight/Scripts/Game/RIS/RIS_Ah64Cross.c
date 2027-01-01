@@ -1,7 +1,8 @@
 //! The line of sight as WCS shows it in the AH-64D: a glowing cross that is a part of the cockpit, always lit, and the
 //! same mark once more in its helmet display when the pilot has switched that on. Both go out while the sight draws its
 //! own one, so that there are never two and always one. With the whole helmet display of our own that of WCS goes out as a
-//! whole, and the action in the cockpit that switches it on and off counts for ours (IsOn).
+//! whole, and the action in the cockpit that switches it on and off counts for ours (IsOn). The switch is only borrowed for
+//! that: as soon as the helmet is off it stands again as before.
 class RIS_Ah64Cross
 {
 	//! Part of the model name of the cross in the cockpit
@@ -23,6 +24,12 @@ class RIS_Ah64Cross
 	protected Widget m_wMark;
 	protected bool m_bHidden;
 	protected int m_iNextSearch;
+
+	//! True after ours was switched on once. Who switches it off then wants it to stay off.
+	protected bool m_bStarted;
+
+	//! True while the switch is on only for ours
+	protected bool m_bBorrowed;
 
 	//------------------------------------------------------------------------------------------------
 	void RIS_Ah64Cross(notnull IEntity vehicle)
@@ -53,11 +60,46 @@ class RIS_Ah64Cross
 
 	//------------------------------------------------------------------------------------------------
 	//! As the pilot does it with the action in the cockpit. It only counts for this player.
-	void Switch()
+	void Toggle()
 	{
 		int result;
 		if (m_Display && IsThere(m_Vehicle))
 			GetGame().GetScriptModule().Call(m_Display, "TogglePower", false, result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Has to be called in every frame in which the player wears the helmet, before IsOn. The first time it switches the display on.
+	void Borrow()
+	{
+		if (!m_bStarted)
+		{
+			m_bStarted = true;
+			m_bBorrowed = !IsOn();
+			if (m_bBorrowed)
+				Toggle();
+		}
+		else if (m_bBorrowed && !IsOn())
+		{
+			// The player has used the switch, from now on it is theirs
+			m_bBorrowed = false;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The switch goes back to where it was before the helmet, or stays where the player has put it
+	protected void GiveBack()
+	{
+		if (!m_bStarted || !IsThere(m_Vehicle))
+			return;
+
+		if (IsOn())
+		{
+			m_bStarted = false;
+			if (m_bBorrowed)
+				Toggle();
+		}
+
+		m_bBorrowed = false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -85,9 +127,10 @@ class RIS_Ah64Cross
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Give both back. When the player leaves the game this is also called for a helicopter that is just being deleted.
+	//! Give both back, and the switch. When the player leaves the game this is also called for a helicopter that is just being deleted.
 	void Show()
 	{
+		GiveBack();
 		if (!m_bHidden)
 			return;
 

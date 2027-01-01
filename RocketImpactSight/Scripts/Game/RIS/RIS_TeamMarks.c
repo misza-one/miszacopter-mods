@@ -1,7 +1,7 @@
 //! Shows the vehicles that the crew of a helicopter has marked on the paper maps of its side, with the time at which they
 //! were seen. It runs on the server and knows only what the crews have told: where a vehicle goes that nobody sees any more
 //! stays unknown. Nobody has told whether the real helicopter can do that for soldiers, so it is an addition. A crew can
-//! switch it off for itself, and a server for everybody (RIS_Server.json in its profile).
+//! switch it off for itself, and a server for everybody (RIS_ServerSettings).
 class RIS_TeamMarks
 {
 	//! Seconds after which a mark is forgotten
@@ -23,9 +23,6 @@ class RIS_TeamMarks
 	protected static const ref array<string> IMAGES = {string.Empty, "mark-question", "destroy", "dot"};
 	protected static const ref array<string> COLORS = {string.Empty, "purple", "red", "blue"};
 
-	protected static const string FILE = "$profile:RIS_Server.json";
-	protected static const string FILE_SHARES = "shareMarksWithTeam";
-
 	protected static ref RIS_TeamMarks s_Instance;
 
 	protected BaseWorld m_World;
@@ -44,7 +41,7 @@ class RIS_TeamMarks
 		{
 			s_Instance = new RIS_TeamMarks();
 			s_Instance.m_World = GetGame().GetWorld();
-			s_Instance.Load();
+			s_Instance.m_bIsAllowed = RIS_ServerSettings.Get().m_bShares;
 		}
 
 		return s_Instance;
@@ -323,18 +320,5 @@ class RIS_TeamMarks
 		int hour = minutes / 60;
 		int rest = minutes % 60;
 		return hour.ToString(2) + ":" + rest.ToString(2);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Whoever runs the server finds the switch in the file
-	protected void Load()
-	{
-		JsonLoadContext file = new JsonLoadContext();
-		if (FileIO.FileExists(FILE) && file.LoadFromFile(FILE) && file.ReadValue(FILE_SHARES, m_bIsAllowed))
-			return;
-
-		JsonSaveContext fresh = new JsonSaveContext();
-		fresh.WriteValue(FILE_SHARES, m_bIsAllowed);
-		fresh.SaveToFile(FILE);
 	}
 }

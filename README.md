@@ -4,7 +4,7 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 
 ![Ka-52 cockpit at dusk, with marked targets on the moving map](pictures/cockpit.jpg)
 
-**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.12.1 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
+**[Pictures and film](https://misza.one/mods/#sight)** · Version 0.13.2 · **[Download from the Workshop](https://reforger.armaplatform.com/workshop/6469A303B9334678)** (test version, not listed in the search yet)
 
 ## What it does
 
@@ -18,8 +18,9 @@ Sights, a fire lock, a radar and working cockpit screens for the WCS combat heli
 - **VIDEO, the picture of the gunner's sight for the AH-64D pilot:** button VID or the last page of Numpad 7 and 9, with three zooms (W, N, Z), thermal (FLIR) or television (DTV). TRACK takes what lies under the cross as target. While the gunner's seat is empty, the pilot turns the sight: 8 4 6 2 on the numpad while looking at that screen, or AHEAD, HEAD and TADS.
 - **Thermal picture in the pilot's helmet** for the night, after the real PNVS: the camera on the nose looks where you look, up to 90 degrees to the side, 20 up and 45 down. It does not work together with night vision goggles, nor on a server that forbids thermal imaging.
 - **Fly-to point for the crew of the AH-64D** (W01, W02 and so on): by key, or right click on the map, Fly-to point. The helmet and the map page show way, distance and time.
-- **Helmet display of the AH-64D pilot** after the real one, in place of that of WCS: heading, speed, heights, climb, horizon, flight path, hover marks, the target, where your rockets land and the seconds until they hit. It changes with speed and hover. The HMD switch in the cockpit turns it on and off.
+- **Helmet display of the AH-64D pilot** after the real one, in place of that of WCS: heading, speed, heights, climb, horizon, flight path, hover marks, the target, where your rockets land and the seconds until they hit. It changes with speed and hover. The HMD switch in the cockpit turns it on and off. When you take the pilot helmet off or get out, the switch goes back to where it was, unless you used it yourself.
 - **Helmet display of the AH-64D gunner** (with a pilot helmet on): where the sight looks, where the pilot looks, and the fly-to point. It shows fewer symbols than the real one, because the middle screen already has the rest.
+- **Pilot helmets lie ready in every AH-64D:** two SPH-4 in its trunk, because both helmet displays need one. In your seat open the inventory (Tab), right click your own helmet first (it goes into the trunk with its goggles), then the SPH-4. Back the same way: first the SPH-4, then your own. From outside the action at the side of the helicopter opens the same trunk. When helmets were carried away, new ones come about a minute later. `"pilotHelmetsInTrunk": false` in `RIS_Server.json` (in the profile of the server) switches it off.
 - **Not on the real AH-64D, my additions:** the red arc and MISSILE, the yellow arc and LAUNCH, the number of flares, memory and colours of the radar, bases, tasks and squads on the map, the Stinger circle in the helmet, FIRE and the target frames in the gunner's camera. The rocket cursor lies where the rockets land, the real one tells where to turn. The flight page has no engine torque, because the game does not tell it.
 - **Gunner:** the cannon sets range and lead by itself. The fire lock works for the gunner too.
 - **Smooth zoom:** when a strong zoom costs too many frames, the picture of the gunner's camera is drawn at half resolution until you zoom out. The symbols stay sharp, and your saved graphics settings do not change. Only on screens with more than 1080 lines. `"fewerPixelsInSlowZoom": false` in `RIS_Settings.json` (profile folder of the game) switches it off.

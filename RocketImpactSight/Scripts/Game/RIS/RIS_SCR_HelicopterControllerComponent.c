@@ -20,6 +20,9 @@ modded class SCR_HelicopterControllerComponent
 	//! Only the Ka-52 speaks, which is the one with the screens
 	protected ref RIS_VoiceAlarm m_RIS_Voice;
 
+	//! Only on the server, and null where nobody needs a pilot helmet
+	protected ref RIS_HelmetStore m_RIS_Helmets;
+
 	//! Where each radar stands that has the helicopter, what it is called on the screens, and whether a missile of it comes
 	//! (RIS_EThreat). Only the server knows who has told of it. The game tells only of the one that has changed, so all three
 	//! have to ask for it.
@@ -575,9 +578,18 @@ modded class SCR_HelicopterControllerComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	override protected void OnPostInit(IEntity owner)
+	{
+		super.OnPostInit(owner);
+		m_RIS_Helmets = RIS_HelmetStore.Create(owner);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void OnCompartmentEntered(IEntity vehicle, BaseCompartmentManagerComponent mgr, IEntity occupant, int managerId, int slotID)
 	{
 		super.OnCompartmentEntered(vehicle, mgr, occupant, managerId, slotID);
+		if (m_RIS_Helmets)
+			m_RIS_Helmets.Enter(occupant);
 
 		if (System.IsConsoleApp())
 			return;
@@ -623,6 +635,8 @@ modded class SCR_HelicopterControllerComponent
 	override void OnCompartmentLeft(IEntity vehicle, BaseCompartmentManagerComponent mgr, IEntity occupant, int managerId, int slotID)
 	{
 		super.OnCompartmentLeft(vehicle, mgr, occupant, managerId, slotID);
+		if (m_RIS_Helmets)
+			m_RIS_Helmets.Leave();
 
 		BaseCompartmentSlot slot = mgr.FindCompartment(slotID, managerId);
 		if (slot == GetPilotCompartmentSlot())
